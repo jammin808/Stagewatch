@@ -3,7 +3,7 @@
 reading and its refusals; build.sh's ends (built, failed, refused, not run) at pins and at heads, with what each writes to
 builds.json (where a commit was seen pushed, how far a head is from its pin, the siblings placed before an end), and its
 reading of a sibling's global.json (sdk.sh: the SDK it names built with, or said as missing); summary.py's words for each; and
-publish.py's rule for what of a run leaves the machine.
+publish.py's rule for what of a run leaves the machine; and lan.py's reading of a socket's far end.
 
 It is hermetic and deterministic. Every repository it reads is one it makes, in a folder of its own that it removes at its
 end; git reads no configuration of the machine's or the user's; every origin is a local bare repository, so nothing reaches the
@@ -13,9 +13,12 @@ SELFCHECK_FAIL names) and has the one SDK SELFCHECK_SDK names, node runs the mac
 
   selfcheck.py     exit 0 every check passed; 1 a check failed (each said on standard error)
 """
+import importlib.util
 import json
 import os
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -499,9 +502,28 @@ def publish_checks(base):
     check(rc == 2, 'publish.py refuses an artifact folder around the lane\'s')
 
 
+def lan_checks():
+    """lan.py's reading of a socket's far end: an IPv4 socket's, an IPv6 one's that speaks IPv4 (.NET's own on a machine with IPv6,
+    whose connection a drop must find), and an IPv6 one's that is no IPv4 address."""
+    spec = importlib.util.spec_from_file_location('lan', HERE / 'lan.py')
+    lan = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lan)
+
+    def sid(dst):
+        return struct.pack('>HH', 40000, 9697) + bytes(16) + dst.ljust(16, b'\0') + bytes(12)
+
+    v4 = socket.inet_aton('10.99.0.3')
+    want = ('10.99.0.3', 9697)
+    check(lan.sock_id(socket.AF_INET, sid(v4)) == want, "lan.py reads an IPv4 socket's far end")
+    check(lan.sock_id(socket.AF_INET6, sid(bytes(10) + b'\xff\xff' + v4)) == want,
+          "lan.py reads the far end of an IPv6 socket that speaks IPv4 as its IPv4 address")
+    check(lan.sock_id(socket.AF_INET6, sid(v4)) != want, 'lan.py takes no IPv6 address for an IPv4 one')
+
+
 def main():
     base = Path(tempfile.mkdtemp(prefix='sw-interop-selfcheck-'))
     try:
+        lan_checks()
         pins_checks(base)
         fx = Fixture(base)
         outs = build_checks(fx, base)
@@ -517,7 +539,7 @@ def main():
             print(f'interop self-check: {f}', file=sys.stderr)
         print(f'interop self-check: {len(failures)} failed, {passed} passed', file=sys.stderr)
         return 1
-    print(f'interop self-check: {passed} checks passed (pins.py, build.sh, sdk.sh, summary.py, publish.py)')
+    print(f'interop self-check: {passed} checks passed (lan.py, pins.py, build.sh, sdk.sh, summary.py, publish.py)')
     return 0
 
 

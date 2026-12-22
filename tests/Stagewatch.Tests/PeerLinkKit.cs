@@ -550,20 +550,39 @@ sealed class CoreConnector : IAsyncDisposable
         }
         if (_carrier == PeerCarrier.Ws || _linesOverWs)
         {
+            // Whether TCP came up is what tells no connection from no TLS on offer, never how long the dial took: Windows spends about
+            // the whole deadline on a port nothing listens at, so its dial can end by the deadline and carry no SocketException.
+            var reached = false;
+            using var handler = new SocketsHttpHandler
+            {
+                UseProxy = false,
+                ConnectCallback = async (at, ct) =>
+                {
+                    var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                    try { await socket.ConnectAsync(at.DnsEndPoint, ct); }
+                    catch
+                    {
+                        socket.Dispose();
+                        throw;
+                    }
+                    reached = true;
+                    return new NetworkStream(socket, ownsSocket: true);
+                },
+            };
+            if (tls) handler.SslOptions.RemoteCertificateValidationCallback = (_, cert, _, _) => Consult(cert);
+            using var invoker = new HttpMessageInvoker(handler, disposeHandler: false);
             var ws = new ClientWebSocket();
-            ws.Options.Proxy = null;
-            if (tls) ws.Options.RemoteCertificateValidationCallback = (_, cert, _, _) => Consult(cert);
             if (_linesOverWs) ws.Options.AddSubProtocol("playmap.lines.v1");
             var query = _carrier == PeerCarrier.Ws ? "?node=" + Id + "&t=main&link=" + PeerLink.Version.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
             try
             {
                 using var cts = new CancellationTokenSource(2000);
-                await ws.ConnectAsync(new Uri($"{(tls ? "wss" : "ws")}://127.0.0.1:{Port}/ws{query}"), cts.Token);
+                await ws.ConnectAsync(new Uri($"{(tls ? "wss" : "ws")}://127.0.0.1:{Port}/ws{query}"), invoker, cts.Token);
             }
             catch (Exception e) when (e is WebSocketException or OperationCanceledException or AuthenticationException or IOException or HttpRequestException)
             {
                 ws.Dispose();
-                return Failed(e);
+                return reached ? Failed(e) : Opened.NoConnection;
             }
             _io = new WsIo(ws);
             _tlsUp = tls;

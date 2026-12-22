@@ -1329,7 +1329,7 @@ static class PlayoutLinkTests
         Check(shown && first.Health == LinkHealth.NotFound && first.Status == $"Patterns at 127.0.0.1:{desk.Port} is {busy} — dialling again in 0.5 s"
               && first.Record is { Attempt: 1, NextMs: 500 } && again && link.RecordNow().NextMs == 1000 && link.Status.Contains(busy, StringComparison.Ordinal)
               && !desk.Heard.Any(l => l.Contains("AUTH", StringComparison.Ordinal)),
-              $"playout busy: a desk at its ceiling is shown in its own words, never called older, sent no token, and backed off ({first.Status}; {string.Join(" | ", desk.Heard)})");
+              $"playout busy: a desk at its ceiling is shown in its own words, never called older, sent no token, and backed off ({first.Status}; {first.Health}, attempt {first.Record.Attempt}, next {first.Record.NextMs}; then {again}, attempt {link.RecordNow().Attempt}, next {link.RecordNow().NextMs}, taken {desk.Taken}, {link.Status}; {string.Join(" | ", desk.Heard)})");
     }
 
     /// <summary>The desk's words for a command's outcome: what the desk said, never a "done" it did not say.</summary>

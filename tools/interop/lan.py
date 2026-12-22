@@ -52,6 +52,7 @@ SIOCGIFFLAGS = 0x8913
 NETLINK_SOCK_DIAG, SOCK_DIAG_BY_FAMILY, SOCK_DESTROY = 4, 20, 21
 NLM_F_DUMP, NLMSG_DONE = 0x300, 3
 TCP_ESTABLISHED = 1
+V4_MAPPED = bytes(10) + b'\xff\xff'                # the first 12 bytes of an IPv4 address held by an IPv6 socket
 
 SUBNET = '10.99.0.'
 SWITCH = SUBNET + '1'
@@ -211,44 +212,53 @@ def in_namespace(pid, setup):
         os.close(home)
 
 
-def sock_id(sid):
+def sock_id(family, sid):
     """The (dst address, dst port) of an inet_diag_sockid (48 bytes: ports, then source and destination, each 16, in network
-    order; then the interface and the cookie in this machine's order)."""
-    return socket.inet_ntoa(sid[20:24]), struct.unpack('>H', sid[2:4])[0]
+    order; then the interface and the cookie in this machine's order). An IPv6 socket that speaks IPv4, as .NET opens one on a
+    machine with IPv6, holds its far end as ::ffff:<address>, and is read as that IPv4 address."""
+    port = struct.unpack('>H', sid[2:4])[0]
+    if family == socket.AF_INET:
+        return socket.inet_ntoa(sid[20:24]), port
+    if sid[20:32] == V4_MAPPED:
+        return socket.inet_ntoa(sid[32:36]), port
+    return socket.inet_ntop(socket.AF_INET6, sid[20:36]), port
 
 
 def drop(ns, addr, port):
-    """End every established IPv4 TCP connection the namespace at ns holds to addr:port, as its kernel aborts one (the socket
-    fails with ECONNABORTED and the far end is sent a reset); returns how many it ended. Every other connection is left."""
+    """End every established TCP connection over IPv4 the namespace at ns holds to addr:port, whether its socket is an IPv4 one
+    or an IPv6 one that speaks IPv4, as its kernel aborts one (the socket fails with ECONNABORTED and the far end is sent a
+    reset); returns how many it ended. Every other connection is left."""
     home = os.open('/proc/self/ns/net', os.O_RDONLY)
     try:
         enter(ns)
         with socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_SOCK_DIAG) as nl:
             nl.bind((0, 0))
             any_id = struct.pack('>HH', 0, 0) + bytes(32) + struct.pack('=III', 0, 0xffffffff, 0xffffffff)
-            nl.send(struct.pack('=IHHII', 16 + 56, SOCK_DIAG_BY_FAMILY, NLM_F_REQUEST | NLM_F_DUMP, 1, 0)
-                    + struct.pack('=BBBxI', socket.AF_INET, socket.IPPROTO_TCP, 0, 1 << TCP_ESTABLISHED) + any_id)
-            found, done = [], False
-            while not done:
-                data = nl.recv(65536)
-                at = 0
-                while at + 16 <= len(data):
-                    size, mtype = struct.unpack_from('=IH', data, at)
-                    if mtype == NLMSG_DONE:
-                        done = True
-                        break
-                    if mtype == NLMSG_ERROR:
-                        code = struct.unpack_from('=i', data, at + 16)[0]
-                        raise OSError(-code, os.strerror(-code))
-                    sid = data[at + 20:at + 68]                 # inet_diag_msg: family, state, timer, retrans, then the id
-                    if sock_id(sid) == (addr, port):
-                        found.append(sid)
-                    if size < 16:
-                        break
-                    at += (size + 3) & ~3
-            for seq, sid in enumerate(found, start=2):
+            found = []
+            for family in (socket.AF_INET, socket.AF_INET6):
+                nl.send(struct.pack('=IHHII', 16 + 56, SOCK_DIAG_BY_FAMILY, NLM_F_REQUEST | NLM_F_DUMP, 1, 0)
+                        + struct.pack('=BBBxI', family, socket.IPPROTO_TCP, 0, 1 << TCP_ESTABLISHED) + any_id)
+                done = False
+                while not done:
+                    data = nl.recv(65536)
+                    at = 0
+                    while at + 16 <= len(data):
+                        size, mtype = struct.unpack_from('=IH', data, at)
+                        if mtype == NLMSG_DONE:
+                            done = True
+                            break
+                        if mtype == NLMSG_ERROR:
+                            code = struct.unpack_from('=i', data, at + 16)[0]
+                            raise OSError(-code, os.strerror(-code))
+                        sid = data[at + 20:at + 68]             # inet_diag_msg: family, state, timer, retrans, then the id
+                        if sock_id(family, sid) == (addr, port):
+                            found.append((family, sid))
+                        if size < 16:
+                            break
+                        at += (size + 3) & ~3
+            for seq, (family, sid) in enumerate(found, start=2):
                 nl.send(struct.pack('=IHHII', 16 + 56, SOCK_DESTROY, NLM_F_REQUEST | NLM_F_ACK, seq, 0)
-                        + struct.pack('=BBBxI', socket.AF_INET, socket.IPPROTO_TCP, 0, 0xffffffff) + sid)
+                        + struct.pack('=BBBxI', family, socket.IPPROTO_TCP, 0, 0xffffffff) + sid)
                 while True:
                     data = nl.recv(65536)
                     mtype, _, got = struct.unpack_from('=HHI', data, 4)

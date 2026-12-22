@@ -284,6 +284,9 @@ static class HelloTests
             "hello: a show network of one id in conflict lists no app, and still says so");
     }
 
+    /// <summary>An address this machine's own stack refuses to send to: port 0 on Linux; Windows takes port 0 and refuses 0.0.0.0.</summary>
+    static IPEndPoint NoSend() => OperatingSystem.IsWindows() ? new IPEndPoint(IPAddress.Any, 9) : new IPEndPoint(IPAddress.Loopback, 0);
+
     static async Task Live(Action<bool, string> Check)
     {
         // A beacon on its own port, whose hello goes only to a port the test's own socket binds: the hello it says, as heard there.
@@ -292,9 +295,9 @@ static class HelloTests
         var to = (IPEndPoint)hear.Client.LocalEndPoint!;
         var doors = new HelloDoors(9924, true, null, 9923, false, 9925, true);
         var inst = ShowBusHello.NewInst();
-        // The first target fails (port 0 takes no datagram), so the copy here must still go: each send is on its own.
+        // The first target fails (NoSend), so the copy here must still go: each send is on its own.
         using var beacon = new SlidesBeacon(() => ShowBusHello.Main("3f9c2a1b7d0e", inst, "Hall A", "FOH-PC", doors, true, 1), listen,
-            [new IPEndPoint(IPAddress.Loopback, 0), to]);
+            [NoSend(), to]);
         var got = hear.ReceiveAsync();
         var heard = await Task.WhenAny(got, Task.Delay(3000)) == got ? got.Result.Buffer : null;
         using (var doc = heard is null ? null : JsonDocument.Parse(heard))
@@ -308,7 +311,7 @@ static class HelloTests
         var settled = System.Diagnostics.Stopwatch.StartNew();
         while (beacon.Status.Said == HelloSaid.NotYet && settled.Elapsed < TimeSpan.FromSeconds(2)) await Task.Delay(20);   // the beat publishes after its sends
         var status = beacon.Status;
-        Check(status is { Said: HelloSaid.ThisPcOnly, Words.Length: > 0 } && status.Targets.Any(t => t.Target.EndsWith(":0", StringComparison.Ordinal) && t.Failed > 0 && t.Sent == 0)
+        Check(status is { Said: HelloSaid.ThisPcOnly, Words.Length: > 0 } && status.Targets.Any(t => t.Target == NoSend().ToString() && t.Failed > 0 && t.Sent == 0)
               && status.Targets.Any(t => t.Target == to.ToString() && t.Sent > 0 && t.ThisPc),
             $"hello: a target that fails never stops the next, and the status says only the copy here went ({status.Said}: {status.Words})");
 
@@ -344,7 +347,7 @@ static class HelloTests
             FreeUdpPort(), [quietTo]);
         // Every target failing: not said, and after three beats the context's amber.
         using var dead = new SlidesBeacon(() => ShowBusHello.Main("5b6c7d8e9f0a", inst, "Hall C", "FOH-PC", doors, false, 1), FreeUdpPort(),
-            [new IPEndPoint(IPAddress.Loopback, 0)]);
+            [NoSend()]);
         var none = quiet.ReceiveAsync();
         var wait = Task.Delay(TimeSpan.FromMilliseconds(200) + 2 * SlidesBeacon.Every + TimeSpan.FromMilliseconds(600));
         Check(await Task.WhenAny(none, wait) == wait && silent.Status is { Said: HelloSaid.Silent, Beats: >= 2, Scope: HelloScope.None, WebPort: 9924 },
