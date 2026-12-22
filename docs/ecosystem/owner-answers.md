@@ -283,6 +283,11 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   answers none of the open decisions (its §3: the heartbeat in place of fix-engine-health-thread, the class on a software renderer,
   the probe's mends, the branches onto `main`, Patterns' LICENSE, OGraf, the lab's machines).
 
+- On the handed-in "Asset Studio standalone development plan", revision 1.0 (2026-12-22): "Consider this, research possibilities and
+  improvements. Add to plan if useful." Read as: assess it and write what is useful into `merged-plan.md` (its §2.1, E7, E8, E13 to E15,
+  Annex C). It starts no unit, creates no repository and answers no open decision; it adds one, O8 (a tool in the Patterns tree, not a
+  separate application).
+
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
 user.email). The AUTHOR follows the repo: Stagewatch --author="jammin808 <b.rohleder@gmail.com>"; Patterns

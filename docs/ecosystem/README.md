@@ -8,7 +8,7 @@ carry byte-identical copies of the contract, not of this folder.
 | File | What it is |
 |---|---|
 | `master-plan.md` | The plan of record: nine trains of units with their dependencies, rules R1–R7 near the top, each unit's `### <id>` section, and at the end the renumbering note (Patterns' rounds are the plan's P-number + 1 from Train 3 on) |
-| `merged-plan.md` | What follows the trains (2026-12-22): the owner's handed-in ecosystem plan merged with the trees as they stand; units E0 to E12, the open decisions O1 to O7, what was declined, the heartbeat's brief (Annex A) and run 510's findings (Annex B) |
+| `merged-plan.md` | What follows the trains (2026-12-22): the owner's two handed-in papers (the ecosystem plan and Asset Studio) merged with the trees as they stand; units E0 to E15, the open decisions O1 to O8, what was declined, the heartbeat's brief (Annex A), run 510's findings (Annex B) and the title export trial (Annex C) |
 | `owner-answers.md` | Every owner answer, including each leave extension for PlayMap's fix batches and the commit identity rule |
 | `owner-decisions.md`, `owner-questions.txt` | The questions as asked and the decisions as recorded |
 | `<area>.md` | The source designs units cite (`spec-1-3`, `peerlink` (the §13 profile), `peerlink-*`, `eye`, `ecosystem-lane`, `cross-app-proposals`, `playout-links`, `windows-for-peers`, `peers-not-screens`, `patterns-playmap-side`, `agmessage`); `plan.md` is an older draft kept for its longer text; `plan-critique.md` the critique the plan answered |

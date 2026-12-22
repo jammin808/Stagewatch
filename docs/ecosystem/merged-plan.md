@@ -2,11 +2,13 @@
 
 The owner handed in "Patterns ecosystem engineering and implementation plan", revision 1.0 of 22 December 2026 (below, "the
 proposal"), and on 2026-12-22 asked for it to be merged into the plan of record. This file is that merge. It was written from the
-trees at the heads in §1 and from the outside sources in §9, by reading; nothing was built, run or measured for it.
+trees at the heads in §1 and from the outside sources in §9, by reading. The same day the owner handed in a second paper, "Asset Studio
+standalone development plan", revision 1.0; what was useful in it is merged here too (§2.1, E7, E8, E13 to E15). For that one a throwaway
+program was built and run (Annex C); nothing else here was built, run or measured.
 
 - `master-plan.md` stays the plan for Show Bus and PeerLink: its trains, unit ids and rules R1 to R7 are unchanged.
 - PlayMap's `docs/round3/PLAN.md` stays the plan for the installed node and Direct3D 12.
-- This file adds units E0 to E12 (E, so none is taken for a roadmap or round 3 M-number) and the owner's decisions O1 to O7, says what the proposal's packages became (§2) and what was declined (§6).
+- This file adds units E0 to E15 (E, so none is taken for a roadmap or round 3 M-number) and the owner's decisions O1 to O8, says what the proposal's packages became (§2) and what was declined (§6).
 - **Writing a unit here does not start it.** Each starts on the owner's word; §3 lists the decisions that gate them.
 
 ## 1. The baseline, corrected
@@ -31,7 +33,7 @@ the build or tests of the result.
 | B0 baseline | Done here (§1) | Repeated at each unit's start by R6 |
 | I1 prove the existing connection | Mostly built | The interop lane (`tests/interop`, `docs/BUILD.md`) runs the four apps on one LAN and one laptop. Left: a lost answer to a GO (E5), PlayMap's timer row, AGMessage's current version |
 | I2 interchange records | Mostly built | Event trace: receipts, request ids and `unconfirmed` (Show Bus §3, §13). Stage view: MVR in, not a private format (E9). Media descriptor: E8's manifest. Preview lease: round 3's texture work |
-| Asset Studio A1, A3 | Reshaped | Patterns already has the keyframed lower-third designer, branding and the CSV or Excel people sheet. What is missing is export (E7, E8). No separate application until a user needs one without Patterns |
+| Asset Studio A1, A3 | Reshaped | Patterns already has the keyframed lower-third designer, branding and the CSV or Excel people sheet. What is missing is export (E7, E8). No separate application until a user needs one without Patterns (§2.1, O8) |
 | Asset Studio A2, 3D stills | Later, smaller | E12, with Blender run as a separate program |
 | R1 backend comparison | Declined | Decided: Direct3D 12 through TerraFX behind the RHI, OpenGL the reference (round 3 D1 to D3). The backend itself is not built yet; round 3 builds it |
 | R2 protect the live frame | Taken as checks | Bounded latest-wins previews, no readback in the present path, counted copies: round 3 already says so |
@@ -42,9 +44,37 @@ the build or tests of the result.
 | H1, H2 rigs and gates | Taken | They sit beside round 3 §7's lab lines through E4. The 15 ms (50 fps) and 12.5 ms (60 fps) p99 GPU targets are provisional, never a presentation claim |
 | H3 competitors | Taken, corrected | Add Resolume 7.26's own MCP servers and MadMapper 6's timeline to PlayMap's `docs/COMPETITIVE.md` when it is next edited |
 
+### 2.1 The Asset Studio paper
+
+It proposes a new desktop application in a repository of its own that turns a people sheet and a template into finished title files for
+Patterns and PlayMap. The need is real; most of the engine for it exists. Patterns' designer, brand kit, people import and renderer sit in
+`Patterns.Core` and `Patterns.Rendering`, which do not reference Avalonia. A throwaway program on those two projects made the paper's own first
+demonstration (two speakers, two sizes, 100 frames each: 400 PNG files with alpha) in 22 seconds (Annex C).
+
+| The paper | Verdict | Why, and where it goes |
+|---|---|---|
+| A new application, nine screens, about ten projects | Not now (O8) | It would be a second designer, brand kit, people sheet and text renderer to keep in step with the first. A command-line tool on Patterns' own libraries gives the files without it, and what is exported is drawn by the code that draws the air |
+| Private template and recipe format | Declined | Patterns' design is the source; OGraf is the exchange format (E8) |
+| Batch by stable record id, only what changed rendered again | Taken | E14 |
+| A layout per screen shape, never a stretched one | Taken | E14; Patterns has one layout per design today |
+| Missing glyph, missing font or a name too long stops the batch | Taken, and wider | The live air has the same fault today: E13, first |
+| Versioned packages that are never edited, verify, rollback, approval tied to the exact content | Taken | E8, E15 |
+| PNG sequence as the delivery to PlayMap | Corrected | PlayMap plays one but does not optimise it; its own encoder should take sequences as a source (E15) |
+| Gates P1 (Patterns) and P2 (PlayMap), tests T02 to T11 and T16 | Taken | They are the proofs of E7, E8, E14 and E15 |
+| 3D through prisma-render | Declined | §6. Stage geometry as glTF can be written from .NET (SharpGLTF, MIT); stills are E12 |
+| AI drafts | Reshaped | Through the assistant Patterns has and its proposal gate; no second key store or assistant |
+| Base commits | Out of date | It starts from Patterns Round 85.7; see §1 |
+
+**Better options found, and where they fit**
+- **A rich canvas already exists elsewhere.** OGraf Studio (Zero Density, AGPL-3.0, one file for Windows, macOS and Linux) and Eyevinn's ograf-editor
+  both export OGraf packages. A designer who wants more than Patterns' designer uses one of those, and E8 brings the package in. OGraf Studio
+  stays a separate program: none of its code enters these trees.
+- **Canva** can fill a brand template from data and export it, but online only, with client names leaving the machine, and transparent export
+  through its API was not confirmed. A client's finished files are welcome through E15's intake; no link is planned.
+
 ## 3. The owner's decisions, open
 
-None was answered by "write merged plan".
+None was answered by "write merged plan" or by handing in the Asset Studio paper.
 
 | # | Decision | Recommended | Gates |
 |---|---|---|---|
@@ -55,11 +85,12 @@ None was answered by "write merged plan".
 | O5 | Patterns' LICENSE: `main` deleted it, the branch still has it; a merge deletes it | The owner's alone | E0 for Patterns |
 | O6 | OGraf as the export format for lower thirds | Yes, after E7's proof | E8 |
 | O7 | Which machines are the lab: the show laptop first, and any capture card, second display, webcam or projector with it | Say what exists | E4 |
+| O8 | Asset Studio: a command-line tool inside the Patterns tree now; a window of its own, or its own repository, only when somebody without Patterns needs it | Yes | E7's shape |
 
 ## 4. The units
 
-Order: E0 to E3 first (they protect the show or everything after them), then E4 to E6 (evidence), then E7 to E10 (what an operator
-gains), then E11 and E12. A unit may start when its needs are met; one unit is in progress per tree. Size is a judgement
+Order: E0 to E3 and E13 first (they protect the show or everything after them), then E4 to E6 (evidence), then E7, E14, E8, E15, E9 and E10
+(what an operator gains), then E11 and E12. Numbers are names, not an order. A unit may start when its needs are met; one unit is in progress per tree. Size is a judgement
 (S: one batch; M: a few; L: a round), not a measured estimate, except E1's.
 
 | Unit | Tree | What | Needs | Size |
@@ -71,12 +102,15 @@ gains), then E11 and E12. A unit may start when its needs are met; one unit is i
 | E4 | PlayMap, Patterns | The one-command lab kit | O7 | M |
 | E5 | Stagewatch | Lane rows: a lost GO answer; the gaps §2 names | none | S |
 | E6 | PlayMap | Frames that identify themselves | none | M |
-| E7 | Patterns | Lower thirds out as files, and OGraf proved | none | M |
-| E8 | Patterns | OGraf export and the asset manifest | E7, O6 | M |
+| E7 | Patterns | Lower thirds out as files, by a command-line tool; OGraf proved | O8; E13 before a client uses it | M |
+| E8 | Patterns | The delivery package; OGraf out and in | E7; O6 for the OGraf half | M |
 | E9 | PlayMap | MVR stage import | none | M |
 | E10 | PlayMap | The baked backup show | E6, `EXPORT OUTPUT` | L |
 | E11 | PlayMap | Independent calibration truth | none | M |
 | E12 | tools | Stage stills from Blender | E9 | S |
+| E13 | Patterns | Every name draws, or the desk says so | none | M |
+| E14 | Patterns | A layout per screen shape; only what changed is rendered | E7 | M |
+| E15 | Patterns, PlayMap | Packages taken in, staged, swapped and rolled back | E8 | M |
 
 ### E0. Branches onto `main`
 Merge, never rebase or squash: other papers cite these commits. Per repository: merge, the tree's whole validate, push, CI green.
@@ -123,19 +157,27 @@ and what was missed, repeated or out of step. PlayMap's scanner already decodes 
 **Limits:** a camera shows which frame, not sub-frame timing (exposure, rolling shutter); that stays a photodiode's (L1, L12).
 
 ### E7. Lower thirds out as files, and OGraf proved
-1. Render an existing lower-third design, from the absolute frame number, to a still and a PNG sequence with alpha, one set per row of
-   the people sheet, by the same renderer the air uses. Rendered beside the final name and renamed whole; a failure leaves the last good set.
-2. Encode it to a file PlayMap plays. **PlayMap keeps image sequences as they are and does not optimise them** (`OptimisePlanner.cs`,
-   `docs/OPTIMISE.md`), so a PNG sequence alone is not a delivery.
-3. The proof for O6: one design as an OGraf graphic, stepped with `goToTime()` in a pinned browser engine, compared with step 1's frames.
+1. **The tool.** A console program in the Patterns tree beside `tools/Patterns.Bench`, on `Patterns.Core` and `Patterns.Rendering` only: a show file,
+   a design, the people sheet and a size in; stills or a PNG sequence with alpha out, one set per person. It needs no desk, display or GPU.
+   The desk's own Export button calls the same library, so there is one path.
+2. **The rules.** Every frame is drawn from its absolute frame number at a rational rate (25, 50, 60000/1001) with a fixed clock; the end frame is
+   not repeated. Files are written beside the final folder and renamed whole; a cancel, crash or full disk leaves the last good set. A live clock, web page
+   or feed in a design is refused by name.
+3. **The proof.** Frames out of order equal frames in order; the exported frame equals the air's frame for the same design and instant; edges over black, white
+   and a colour show no fringe; 400 files for the paper's fixture. Annex C shows the first on ten presets.
+4. **The proof for O6:** one design as an OGraf graphic, stepped with `goToTime()` in a pinned browser engine, compared with the tool's frames.
 
-### E8. OGraf export and the asset manifest
-OGraf (EBU, version 1, MIT) describes one HTML graphic that can run live, be rendered frame by frame offline, or both.
-- **Out:** a design becomes an OGraf package other systems can play, beside E7's files. The native designer stays the editor and the
-  air's renderer. Live OGraf inside Patterns is not promised: on the field machine web pages run at 20 fps (Patterns OPEN L10).
-- **In:** an OGraf template is somebody's code. It renders offline with no network, a time limit and a folder of its own.
-- **Manifest:** hashes, size, rational frame rate, frame count, alpha kind, colour, fonts and licence notes: the proposal's §3 media
-  descriptor and §4 output contract in one file. A missing font or a name too long is a named failure.
+### E8. The delivery package, OGraf out and in
+- **The package** is one folder per release that is never edited: the media, a contact sheet, and a manifest with hashes, size, rational frame rate, frame count,
+  alpha kind, colour, fonts and licence notes (the first proposal's §3 and §4 in one file). `verify` names the exact file that differs. A person's
+  approval is tied to the package's hash, so any change after it needs a new one.
+- **It carries both forms:** the finished frames and the editable Patterns design with its people. When a name changes at the last minute the operator
+  can put the live design up instead of waiting for a render.
+- **What it must not carry:** speaker names in file names, private paths, the brief, or font files without a licence to pass on.
+  An award winner is marked in the sheet and left out of the shared contact sheet.
+- **OGraf out:** a design becomes an OGraf package (EBU, version 1, MIT) other systems can play. The native designer stays the editor and the air's
+  renderer. Live OGraf inside Patterns is not promised: on the field machine web pages run at 20 fps (Patterns OPEN L10).
+- **OGraf in:** a template is somebody's code. It renders offline with no network, a time limit and a folder of its own, into the same package.
 
 ### E9. MVR stage import
 MVR carries `VideoScreen` and `Projector` nodes with their transforms and geometry, so a drawing package's stage can arrive with units and
@@ -160,6 +202,42 @@ cannot be solved: a confident wrong answer fails. Rendered fixtures are committe
 Front, oblique and audience views of an E9 stage rendered by an installed Blender as a separate process. Offline only, never on a
 machine carrying a show. Bundling Blender would bring its GPL terms, so it is not bundled.
 
+### E13. Every name draws, or the desk says so
+**A fault on the air today** (Annex C): with the built-in font, a name in Arabic, Hebrew, Hindi or Chinese draws as empty boxes, and the renderer has no
+shaping, so an installed Arabic font would still give unjoined letters in the wrong order. A 78-character name shrinks to its 40 % floor
+and runs out of the bar. Nothing found warns of either.
+- Text runs are split by script and direction, given a font that has the glyphs, and shaped with HarfBuzz (`SkiaSharp.HarfBuzz`, MIT, the renderer's own
+  version). The result is cached per text, font and size, so a held title costs nothing per frame.
+- The people sheet, the design and the cue checks name each person whose name has a missing glyph or does not fit, before doors. The air
+  still draws; an export (E7) stops.
+- It is done in the shared drawing helper, so clocks, messages and tickers gain it too; the paper lists any text it does not reach.
+- **Proof:** reference pictures for five scripts and a mixed line, today's Latin pictures unchanged, no allocation on a held frame, and the desk's warning asserted.
+- **To settle inside the unit:** which fallback fonts travel with the app (their size and licence) and which come from Windows.
+
+### E14. A layout per screen shape, and only what changed
+- A design may hold a layout for wide, square and tall screens: positions, sizes and line breaks, with the words, colours and motion shared. A size with no
+  layout uses the main one and says so; nothing is stretched. The live air picks by the output's shape, so this is not only for export.
+- **Why it matters live:** a design is scaled by the screen's height alone (`LowerThirdRenderer.BoxOf`), so on a 1080 × 1920 portrait screen any design wider than 607 of its own
+  pixels runs off the side at 100 %. This is read from the code, not seen on a screen.
+- The people sheet takes an optional `id` column. A repeated id is refused; without one, a row matches by name, as an appended sheet does today.
+- Each output's fingerprint covers the design, that person's fields, brand, fonts, pictures, size, rate and the renderer's version. Before rendering, the tool lists what will
+  be made again and why. **Proof:** changing one person's role rebuilds that person's files only and leaves the others byte for byte.
+
+### E15. Packages taken in, staged, swapped and rolled back
+- **Patterns and PlayMap** each take a package folder: verify, copy into their own media, list it as staged. Nothing goes on air by arriving, and an item on air is
+  never replaced under it: a new release is a new item, and the operator picks when to swap. Rolling back is picking the release before.
+- **PlayMap's optimise worker takes an image sequence as a source** (already on its later list in `docs/OPTIMISE.md`) and makes its own HAP Alpha file. Patterns therefore needs no video
+  encoder: it ships none, and PlayMap has its own.
+- **An optional watched folder** only stages. A half-copied package waits until its manifest and hashes are whole.
+- **Proof:** the paper's P1 and P2: a package made on one machine opens on another with no relinking; the alpha edge is right over three colours in both apps; a
+  tampered file is refused by name; playback at rate is a lab line (E4), not claimed.
+
+### Later, each on its own evidence
+- **A flash warning** over rendered clips using EA's IRIS library: a warning before doors, never a certificate. Its licence file was not found at the usual path, so that is checked first.
+- **Brand import** from a design-tokens file (the W3C community group's 2025.10 format): colours and type sizes only.
+- **A stage kit:** walls, screens and lecterns to size as glTF, for `SURVEY IMPORT` and E12.
+- **Seamless loops and moving backgrounds** from Patterns' existing generators, through E7's tool.
+
 ## 5. Where evidence comes from
 
 | Question | Use | It does not show |
@@ -180,18 +258,19 @@ price; whether this account may use one was not checked. Any spending is the own
 - Diligent as a third backend or a viewer, and both projects named Prisma: the renderer is decided, prisma-engine is a personal showcase,
   and prisma-render calls itself experimental and runs on Windows only through WSL 2.
 - A Lottie runtime (Skottie or ThorVG) inside the apps: revisit only if a client supplies Lottie files.
-- A separate Asset Studio application, a private recipe format, a plugin framework, a second truth for the show.
+- A separate Asset Studio application for now (O8), a private recipe format, a plugin framework, a second truth for the show.
+- Rive: its C# runtime's sample apps are UWP, no offline render was found, and its editor's exports are a paid plan.
 - Projector models learned by Gaussian splatting: research to watch, not a unit.
 
 ## 7. The first joined-up milestone
 
-The proposal's awards evening, narrowed: a title and two name variants from E7, a two-second numbered clip with E6's strip, one
+The proposal's awards evening, narrowed: a title and two people from E7, delivered as an E8 package and taken in by E15, a two-second numbered clip with E6's strip, one
 3072 × 3072 wall. Import without relinking; one GO from the desk advances once; a Stagewatch timer and one hall message arrive; the PlayMap
 desk is closed and reopened with the picture unbroken by the strip's own count. Every hardware guarantee not tested is listed as such.
 
 ## 8. What this plan does not know
 
-No figure here comes from a GPU, a display or an operator. Sizes are judgements. The branches' merge results are not built. OGraf in the
+No figure here comes from a GPU, a display or an operator. Annex C ran on Linux with software drawing, not on Windows. Sizes are judgements. The branches' merge results are not built. OGraf in the
 browser engine Patterns uses, and the reuse of the scanner's decoder for E6, are read as likely and not tried.
 
 ## 9. Sources (read 2026-12-22)
@@ -202,9 +281,14 @@ browser engine Patterns uses, and the reuse of the scanner's decoder for E6, are
 - Virtual Display Driver: https://github.com/VirtualDrivers/Virtual-Display-Driver
 - prisma-render at the proposal's pin (`docs/setup.md`): https://github.com/Mdx2025/prisma-render/tree/593d62b9e20330ead7118335a6d7ab8a62b76384
 - prisma-engine: https://github.com/deni2312/prisma-engine
+- OGraf Studio: https://ografstudio.org/ and Eyevinn's ograf-editor: https://github.com/Eyevinn/ograf-editor
+- IRIS (flash analysis): https://github.com/electronicarts/IRIS
+- SharpGLTF and its licence: https://github.com/vpenades/SharpGLTF
 - GitHub runner prices: https://docs.github.com/en/billing/reference/actions-runner-pricing
 - From search results only, not opened: Blender's Python module (https://pypi.org/project/bpy/), Resolume 7.26
-  (https://resolume.com/forum/viewtopic.php?p=109039), GS-ProCams (https://arxiv.org/abs/2412.11762), MadMapper 6's timeline.
+  (https://resolume.com/forum/viewtopic.php?p=109039), GS-ProCams (https://arxiv.org/abs/2412.11762), MadMapper 6's timeline,
+  Canva's export API (https://www.canva.dev/docs/connect/api-reference/exports/create-design-export-job/), design tokens 2025.10
+  (https://www.w3.org/community/design-tokens/2025/10/28/design-tokens-specification-reaches-first-stable-version/), Rive (https://github.com/rive-app/rive-sharp).
 
 ---
 
@@ -276,3 +360,19 @@ two legs a kind.
 - **The probe's sampler distorts legs with one processor free:** raised to High, it takes that processor. Those legs must not be set beside
   run 502's. It wrote no row in 8 of 34 legs and only late rows in 3.
 - **It cannot say** what a node costs with a GPU, decoding at full rate, or with the desk in front on Windows 11. It does not decide the default class.
+
+# Annex C. The trial behind E7 and E13
+
+A 23-line throwaway program, 2026-12-22, on a copy of Patterns `d7ef79a`: `Patterns.Core` and `Patterns.Rendering` unchanged, SkiaSharp 3.116.1, .NET SDK 10.0.404,
+Linux, 4 processors, software drawing, one thread. Nothing of it is committed.
+
+| Asked | Result |
+|---|---|
+| Do the libraries draw a lower third with no desk? | Yes, onto a transparent bitmap, with `LowerThirdLibrary` reading the paper's CSV |
+| Is a frame the same when sought directly and when played in order? | Yes, pixel for pixel, for frames 12 and 60 of all ten presets, the particle and fractal ones included |
+| The paper's fixture: two people, 1920 × 1080 and 3072 × 3072, 100 frames at 50 fps | 400 RGBA PNG files, right sizes, 21.7 s, of which 16.3 s was PNG encoding; 53 MB against 9.2 GB raw |
+| Can such a sequence become a clip with alpha? | FFmpeg made HAP Alpha (10.5 MB), ProRes 4444 (8.5 MB) and QuickTime Animation (4.1 MB) files of 100 frames at 50 fps; none was played in PlayMap or Patterns |
+| Names in the built-in font | Latin with accents and Vietnamese draw. Arabic, Hebrew, Hindi and Chinese draw as empty boxes. A 78-character name overruns its bar |
+| Arabic in a font that has the letters | Drawn as Patterns draws text: letters unjoined, in the wrong order. Through HarfBuzz: right |
+
+**Not shown by it:** Windows, a live output beside the export, the square wall's layout (the same design was used at both sizes), photographs or clips inside a design.
