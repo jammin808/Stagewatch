@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Net.WebSockets;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using Stagewatch.Core;
@@ -448,7 +449,9 @@ static class WindowGrantTests
         control.Bindings.Keep(control.Keys);
         control.Marks.Keep(control.Keys);
         var port = FreePort();
-        using var cert = CertificateMaker.Create("Stagewatch", "Grants Hall", DateTimeOffset.UtcNow);
+        // Through a PFX, as the app's own certificate file goes: Windows' TLS cannot serve a key that is only in memory.
+        using var made = CertificateMaker.Create("Stagewatch", "Grants Hall", DateTimeOffset.UtcNow);
+        using var cert = X509CertificateLoader.LoadPkcs12(made.Export(X509ContentType.Pkcs12), null);
         // Every sender is another machine: loopback stands in for the LAN.
         await using var web = new WebServer(control, () => "4321") { IsThisPc = _ => false };
         web.Certificate = cert;

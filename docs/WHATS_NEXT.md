@@ -973,7 +973,7 @@ running app on a network: two copies of one install for the conflict, an old cer
   run's summary say so. Never in it: the clones and their builds, the run's secrets folder, an app's settings, keys, recovery
   record or media.
 - **The job's reach.** A fork's pull request gets no secret, so the job does not run for one, and the Linux job's summary says
-  "interop: not run". The siblings are read only with `SIBLINGS_READ_TOKEN`, only in their checkout steps, which keep no
+  "interop: not run". The siblings are read with `SIBLINGS_READ_TOKEN`, or without it the job's own read-only token, only in their checkout steps, which keep no
   credential, so no build of a sibling and no app of the lane can read it. On the runner, and only there, the job loads
   `bridge` and `veth` and lifts Ubuntu's AppArmor confinement of unprivileged user namespaces
   (`kernel.apparmor_restrict_unprivileged_userns=0`), as the owner's answer S-interop-ci allows.
@@ -991,13 +991,13 @@ running app on a network: two copies of one install for the conflict, an old cer
   report says so; at the working branches (Patterns and PlayMap at their pins, AGMessage's 0.5.1 head 11 commits after its pin)
   S6.1, S6.1b and S1c.1 fail, because 0.5.1's link to the rig says `viewing`, not `live`, without a key from the rig.
   AGMessage's pin moves past 0.5.0 only with the lane giving it a key (the rows SW19.13 carries).
-- **Owner action: make `SIBLINGS_READ_TOKEN`.** It does not exist yet. Until it does, the interop job and the heads run fail on
-  their first step and say why, and no tag publishes a release. On GitHub: Settings → Developer settings → Personal access
+- **Only if a sibling turns private: make `SIBLINGS_READ_TOKEN`.** Since 2026-12-22 both workflows read the three repositories,
+  which are public, with the job's own read-only token when the secret is not there, so nothing waits for it (the sections below
+  that say the job fails until it exists were written before). A private sibling fails its checkout until it is made. On GitHub: Settings → Developer settings → Personal access
   tokens → Fine-grained tokens → Generate new token; resource owner jammin808; repository access "Only select repositories":
   Patterns, Mapper and AGMessage; repository permissions: Contents, read-only (Metadata, read-only, comes with it), nothing
   else; an expiry the maintainer renews (an expired token fails the siblings' checkout steps). Then, in Stagewatch: Settings →
-  Secrets and variables → Actions → New repository secret, named `SIBLINGS_READ_TOKEN`. The three repositories are public
-  today; the job reads them only with this token all the same, so it keeps working if they turn private.
+  Secrets and variables → Actions → New repository secret, named `SIBLINGS_READ_TOKEN`.
 - **Owner action: the runner change.** The owner's answer S-interop-ci lets the two workflows load `bridge` and `veth` and
   set `kernel.apparmor_restrict_unprivileged_userns=0` on GitHub's hosted runner, which is thrown away after its job: there
   is nothing to change by hand, and the first run (below) shows the step "User namespaces for the lane (this runner only)"

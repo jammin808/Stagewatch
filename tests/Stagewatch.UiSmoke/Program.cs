@@ -441,9 +441,9 @@ public static class Program
             var missing = vm.ExecuteWithReceiptAsync(Cmd("rundown Nowhere"), "r1", TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();
             var noPatterns = vm.ExecuteWithReceiptAsync(Cmd("patterns end 10"), "r2", TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();
             var fine = vm.ExecuteWithReceiptAsync(Cmd("note hello"), "r3", TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();
-            // No playout link here (or no licence for one): refused with the reason, and nothing sent.
+            // No playout link here (or no licence for one): both words for one are refused with the reason, and nothing is sent.
             var noPlayout = vm.ExecuteWithReceiptAsync(Cmd("playout pause"), "r4", TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();
-            var okR2 = !missing.Ok && missing.Error!.Contains("Nowhere") && !noPatterns.Ok && noPatterns.Error!.Contains("Patterns") && fine is { Ok: true, Stage: "applied" }
+            var okR2 = !missing.Ok && missing.Error!.Contains("Nowhere") && !noPatterns.Ok && noPatterns.Error!.Contains("playout link") && fine is { Ok: true, Stage: "applied" }
                        && !noPlayout.Ok && noPlayout.Error!.Contains("playout");
             Console.WriteLine((okR2 ? "OK   " : "FAIL ") + $"receipts: refusals are refusals ({missing.Ok}/{missing.Error} · {noPatterns.Ok}/{noPatterns.Error} · {noPlayout.Ok}/{noPlayout.Error} · {fine.Stage})");
             if (!okR2) failures++;
@@ -469,8 +469,15 @@ public static class Program
             var forPatterns = vm.SubmitProposal("{\"from\":{\"t\":\"patterns\",\"id\":\"pat1\",\"name\":\"Patterns FOH\"},\"target\":{\"t\":\"patterns\",\"id\":\"pat1\",\"name\":\"Patterns FOH\"},\"line\":\"EYE FOCUS screen 2\",\"reason\":\"Projector 1 is on the wrong mode\"}", NodeCredential.Key("keyP"));
             var forUs = vm.SubmitProposal("{\"from\":{\"t\":\"messenger\",\"id\":\"ag1\",\"name\":\"AGM\"},\"target\":{\"t\":\"main\"},\"line\":\"note From the board\",\"reason\":\"log it\"}", NodeCredential.Key("keyA"));
             Pump(300);
-            var pPat = vm.Proposals.FirstOrDefault(x => x.Source.StartsWith("Patterns FOH"));
-            var pUs = vm.Proposals.FirstOrDefault(x => x.Source.StartsWith("AGM"));
+            // Found by the id each submit was given: the list names a proposer as this desk knows it, never by the name it sent.
+            CopilotProposal? Listed(string json)
+            {
+                using var given = System.Text.Json.JsonDocument.Parse(json);
+                var id = given.RootElement.GetProperty("id").GetString();
+                return vm.Proposals.FirstOrDefault(x => x.SharedId == id);
+            }
+            var pPat = Listed(forPatterns.Json);
+            var pUs = Listed(forUs.Json);
             var queued = forPatterns.Status == 201 && forUs.Status == 201 && pPat is { IsPending: true } && pUs is { IsPending: true } && pPat.Steps[0].Risk == Stagewatch.Integrations.CopilotRisk.High;
             // Run ticked steps is grey, with the reason under it, while the proposal's app is not asking for its approved lines; one aimed
             // at this Stagewatch is never grey.
@@ -494,7 +501,7 @@ public static class Program
             var collected = vm.CollectApproved("pat1", NodeCredential.Key("keyP"));
             var stolen = vm.CollectApproved("pat1", NodeCredential.Key("keyA"));
             var okD = queued && unticked && held && greyed && ungreyed && firstAsk.Status == 200 && collected.Json.Contains("EYE FOCUS screen 2") && stolen.Status == 403 && pUs!.Steps[0].Result.StartsWith("done");
-            Console.WriteLine((okD ? "OK   " : "FAIL ") + $"approval desk: queued, an unticked approval approves nothing, held until its app asks, approved, collected by its own app only; ours ran here ({forPatterns.Status}/{forUs.Status}, {pUs?.Steps[0].Result}, unticked {unticked}, held {held}, approve greyed {greyed} then live {ungreyed})");
+            Console.WriteLine((okD ? "OK   " : "FAIL ") + $"approval desk: queued, an unticked approval approves nothing, held until its app asks, approved, collected by its own app only; ours ran here ({forPatterns.Status}/{forUs.Status}, {pPat?.Source} / {pUs?.Source}, {pUs?.Steps[0].Result}, unticked {unticked}, held {held}, approve greyed {greyed} then live {ungreyed})");
             if (!okD) failures++;
 
             Run(vm, "rundown Day 2");

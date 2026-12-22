@@ -396,7 +396,7 @@ unprivileged user namespaces are confined (Ubuntu 24.04's AppArmor), it is "not 
 **In CI.** The `interop` job of `.github/workflows/ci.yml` runs the lane at the pins with `SW_INTEROP_REQUIRED=1` on this
 repository's pushes to main, its pull requests, its tags and its runs by hand, and a release waits for it.
 `.github/workflows/interop-heads.yml` runs it nightly at the siblings' heads and gates nothing. Both read the siblings with
-the repository secret `SIBLINGS_READ_TOKEN`, and on their throwaway runner alone load `bridge` and `veth` and lift Ubuntu's
+the repository secret `SIBLINGS_READ_TOKEN` where it exists, else with the job's own read-only token (public repositories only), and on their throwaway runner alone load `bridge` and `veth` and lift Ubuntu's
 AppArmor confinement of unprivileged user namespaces. A fork's pull request gets no secret, and the Linux job says "interop:
 not run". `docs/WHATS_NEXT.md` has the job's details and the maintainer's actions.
 

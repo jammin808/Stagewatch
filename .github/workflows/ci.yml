@@ -150,11 +150,11 @@ jobs:
   # namespaces of its own that end with it, once the lane's own scripts have passed their self-check
   # (tools/interop/selfcheck.py). A release waits for it. It runs
   # for this repository's own events (pushes to main, its pull requests, tags and runs by hand). The siblings are read with the
-  # repository secret SIBLINGS_READ_TOKEN (read-only contents on the three repositories, the maintainer's to make): without it
-  # the job fails and says why, and never passes; a lane that could not run fails it too (SW_INTEROP_REQUIRED). The token rides
-  # only in the siblings' checkout steps, which keep no credential (persist-credentials: false), so no step after them, no build
-  # of a sibling and no app of the lane can read it. A fork's pull request gets no secret: the job does not run for one, and the
-  # Linux job's summary says so.
+  # repository secret SIBLINGS_READ_TOKEN where the maintainer has made it, else with the job's own read-only token, which reads
+  # public repositories only: a sibling that turned private fails its checkout, and the job with it. A lane that could not run
+  # fails it too (SW_INTEROP_REQUIRED). The token rides only in the siblings' checkout steps, which keep no credential
+  # (persist-credentials: false), so no step after them, no build of a sibling and no app of the lane can read it. A fork's
+  # pull request gets no secret: the job does not run for one, and the Linux job's summary says so.
   interop:
     name: Interop lane at the siblings' pins (the rig, Patterns, PlayMap, AGMessage)
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
@@ -166,18 +166,16 @@ jobs:
       SW_INTEROP_REQUIRED: '1'
     steps:
       # The value never reaches this script: only whether the secret is set.
-      - name: The siblings' read token (SIBLINGS_READ_TOKEN)
+      - name: Which token reads the siblings
         id: token
         env:
           HAS_TOKEN: ${{ secrets.SIBLINGS_READ_TOKEN != '' }}
         run: |
-          if [ "$HAS_TOKEN" != true ]; then
-            words="interop: not run. The repository secret SIBLINGS_READ_TOKEN is not set, so Patterns, Mapper and AGMessage cannot be read at their pins. The maintainer makes it: a fine-grained token with read-only Contents on those three repositories, saved as this repository's Actions secret SIBLINGS_READ_TOKEN (docs/WHATS_NEXT.md). Until it exists this job fails and no release is published."
-            echo "::error title=Interop lane not run::$words"
-            printf '## Interop lane at the pins: not run\n\n%s\n' "$words" >> "$GITHUB_STEP_SUMMARY"
-            exit 1
+          if [ "$HAS_TOKEN" = true ]; then
+            echo "The siblings are read with SIBLINGS_READ_TOKEN."
+          else
+            echo "SIBLINGS_READ_TOKEN is not set: the siblings are read with this job's own read-only token, which reads public repositories only."
           fi
-          echo "SIBLINGS_READ_TOKEN is set."
 
       - uses: actions/checkout@v7
         with:
@@ -211,7 +209,7 @@ jobs:
           path: Patterns
           fetch-depth: 0
           persist-credentials: false
-          token: ${{ secrets.SIBLINGS_READ_TOKEN }}
+          token: ${{ secrets.SIBLINGS_READ_TOKEN || github.token }}
 
       - name: Mapper (PlayMap) at its pin
         uses: actions/checkout@v7
@@ -221,7 +219,7 @@ jobs:
           path: Mapper
           fetch-depth: 0
           persist-credentials: false
-          token: ${{ secrets.SIBLINGS_READ_TOKEN }}
+          token: ${{ secrets.SIBLINGS_READ_TOKEN || github.token }}
 
       - name: AGMessage at its pin
         uses: actions/checkout@v7
@@ -231,7 +229,7 @@ jobs:
           path: AGMessage
           fetch-depth: 0
           persist-credentials: false
-          token: ${{ secrets.SIBLINGS_READ_TOKEN }}
+          token: ${{ secrets.SIBLINGS_READ_TOKEN || github.token }}
 
       - uses: actions/setup-dotnet@v6
         with:

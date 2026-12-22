@@ -5,8 +5,9 @@
 # gates nothing: no release or pull request waits for it, and it moves no pin (the maintainer moves a pin by hand, in
 # tools/interop/siblings.json). Its run fails when the lane fails at the heads or could not run there, so a red night is the
 # drift report's notice (GitHub mails it to the maintainer): it never ends green over a failed row, and its summary says how
-# far each head is from its pin and which rows failed. It reads the siblings with the same SIBLINGS_READ_TOKEN as the interop
-# job, and fails with words without it. Schedules and runs by hand start only once this file is on the default branch.
+# far each head is from its pin and which rows failed. It reads the siblings with the same token as the interop job
+# (SIBLINGS_READ_TOKEN, else the job's own, for public repositories). Schedules and runs by hand start only once this file is on
+# the default branch.
 name: Interop at the heads
 
 on:
@@ -53,18 +54,16 @@ jobs:
       SW_INTEROP_HEADS: '1'
     steps:
       # The value never reaches this script: only whether the secret is set.
-      - name: The siblings' read token (SIBLINGS_READ_TOKEN)
+      - name: Which token reads the siblings
         id: token
         env:
           HAS_TOKEN: ${{ secrets.SIBLINGS_READ_TOKEN != '' }}
         run: |
-          if [ "$HAS_TOKEN" != true ]; then
-            words="interop at the heads: not run. The repository secret SIBLINGS_READ_TOKEN is not set, so Patterns, Mapper and AGMessage cannot be read. The maintainer makes it: a fine-grained token with read-only Contents on those three repositories, saved as this repository's Actions secret SIBLINGS_READ_TOKEN (docs/WHATS_NEXT.md)."
-            echo "::error title=Interop lane not run::$words"
-            printf "## Interop lane at the siblings' heads: not run\n\n%s\n" "$words" >> "$GITHUB_STEP_SUMMARY"
-            exit 1
+          if [ "$HAS_TOKEN" = true ]; then
+            echo "The siblings are read with SIBLINGS_READ_TOKEN."
+          else
+            echo "SIBLINGS_READ_TOKEN is not set: the siblings are read with this job's own read-only token, which reads public repositories only."
           fi
-          echo "SIBLINGS_READ_TOKEN is set."
 
       - uses: actions/checkout@v7
         with:
@@ -97,7 +96,7 @@ jobs:
           path: Patterns
           fetch-depth: 0
           persist-credentials: false
-          token: ${{ secrets.SIBLINGS_READ_TOKEN }}
+          token: ${{ secrets.SIBLINGS_READ_TOKEN || github.token }}
 
       - name: Mapper (PlayMap) at its head
         uses: actions/checkout@v7
@@ -107,7 +106,7 @@ jobs:
           path: Mapper
           fetch-depth: 0
           persist-credentials: false
-          token: ${{ secrets.SIBLINGS_READ_TOKEN }}
+          token: ${{ secrets.SIBLINGS_READ_TOKEN || github.token }}
 
       - name: AGMessage at its head
         uses: actions/checkout@v7
@@ -117,7 +116,7 @@ jobs:
           path: AGMessage
           fetch-depth: 0
           persist-credentials: false
-          token: ${{ secrets.SIBLINGS_READ_TOKEN }}
+          token: ${{ secrets.SIBLINGS_READ_TOKEN || github.token }}
 
       - uses: actions/setup-dotnet@v6
         with:
