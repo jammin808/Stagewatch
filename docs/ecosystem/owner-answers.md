@@ -288,6 +288,31 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   Annex C). It starts no unit, creates no repository and answers no open decision; it adds one, O8 (a tool in the Patterns tree, not a
   separate application).
 
+- On the merged plan's open decisions (2026-12-22): "O8: yes. yes to these five: 1. Build the heartbeat in place of the engine-health
+  batch. 2. Don't claim HIGH priority when the node draws in software. 3. Fix the probe and run it again. 4. Bring the branches onto
+  `main`. 5. Use OGraf for lower-third export, once a trial proves it. Remove the Patterns' license file. Start E1 to E3 first.
+  Assess if small fixes don't need the full test suite and checks. For token efficiency and speed." Read as:
+  1. O1, O2, O3, O4, O6 and O8 are yes as recommended; O5 is answered: the file goes, on the branch now, so the merge has nothing to
+     decide. The Companion module's own licence file stays: its package check asks for one, and it was not named.
+  2. O4 allows merges onto `main` of Patterns, PlayMap and Stagewatch: a merge commit each, never a rebase, CI green on it.
+     AGMessage is its own session's.
+  3. The order is E1 to E3, then E13 and E0, then the plan's.
+  4. The checks: an assessment is asked for, not a change of rule. The briefs' wording is the owner's; until it is answered the briefs
+     hold as written.
+  5. O7 (which machines are the lab) is not answered; E4 waits on it.
+
+- On Patterns (2026-12-22): "YouTube playback is still poor. Maybe time to fully upgrade the way it works? How do apps like vMix, OBS, etc handle
+  super smooth Youtube and intenet video?" and "Could anything be learnt from PlayMap for Patterns video playback?" Read as: a fault report and two
+  questions. The faults found are mended in Patterns Round 102; the questions are answered in Patterns' `docs/WEB-VIDEO.md` §7 and E16. A new
+  way of taking a page's picture is not started: it waits on the owner's choice.
+
+- On IMAG (2026-12-22): "Estimate latency within Patterns. Especially from video capture and camera capture. Could iMag be possible?" Read as a
+  question. Answered from the code and Patterns' own research as E17; it starts no unit.
+
+- On output timing (2026-12-22): "Patterns and PlayMap are designed to eliminate tearing across multiple outputs. If this isn't possible due to lack of
+  control of hardware, could a fine tuning timing adjustment feature be useful?" Answered as E18: useful in whole refreshes, no cure for a tear or a
+  slip. It waits on the owner's word.
+
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
 user.email). The AUTHOR follows the repo: Stagewatch --author="jammin808 <b.rohleder@gmail.com>"; Patterns

@@ -8,7 +8,7 @@ program was built and run (Annex C); nothing else here was built, run or measure
 
 - `master-plan.md` stays the plan for Show Bus and PeerLink: its trains, unit ids and rules R1 to R7 are unchanged.
 - PlayMap's `docs/round3/PLAN.md` stays the plan for the installed node and Direct3D 12.
-- This file adds units E0 to E15 (E, so none is taken for a roadmap or round 3 M-number) and the owner's decisions O1 to O8, says what the proposal's packages became (§2) and what was declined (§6).
+- This file adds units E0 to E18 (E, so none is taken for a roadmap or round 3 M-number) and the owner's decisions O1 to O8, says what the proposal's packages became (§2) and what was declined (§6).
 - **Writing a unit here does not start it.** Each starts on the owner's word; §3 lists the decisions that gate them.
 
 ## 1. The baseline, corrected
@@ -72,20 +72,20 @@ demonstration (two speakers, two sizes, 100 frames each: 400 PNG files with alph
 - **Canva** can fill a brand template from data and export it, but online only, with client names leaving the machine, and transparent export
   through its API was not confirmed. A client's finished files are welcome through E15's intake; no link is planned.
 
-## 3. The owner's decisions, open
+## 3. The owner's decisions
 
-None was answered by "write merged plan" or by handing in the Asset Studio paper.
+Answered on 2026-12-22 (`owner-answers.md`, the last entry), but O7, which is open. The first units are E1 to E3.
 
 | # | Decision | Recommended | Gates |
 |---|---|---|---|
-| O1 | Build the heartbeat with no request and reply in place of fix-engine-health-thread (Annex A) | Yes | E1; wp3-stability item 3 lands after it |
-| O2 | A node whose renderer is software does not claim HIGH, and says so | Yes: run 510 is a measured cause (Annex B). On a GPU the class stays HIGH until E4 measures it | E2 |
-| O3 | Mend the priority probe, then dispatch it again (tools and CI only) | Yes | E3 |
-| O4 | Bring the working branches onto `main` | Yes, one repository at a time, each with its CI green on the merge | E0 |
-| O5 | Patterns' LICENSE: `main` deleted it, the branch still has it; a merge deletes it | The owner's alone | E0 for Patterns |
-| O6 | OGraf as the export format for lower thirds | Yes, after E7's proof | E8 |
-| O7 | Which machines are the lab: the show laptop first, and any capture card, second display, webcam or projector with it | Say what exists | E4 |
-| O8 | Asset Studio: a command-line tool inside the Patterns tree now; a window of its own, or its own repository, only when somebody without Patterns needs it | Yes | E7's shape |
+| O1 | Build the heartbeat with no request and reply in place of fix-engine-health-thread (Annex A) | **Yes, 2026-12-22** | E1; wp3-stability item 3 lands after it |
+| O2 | A node whose renderer is software does not claim HIGH, and says so | **Yes, 2026-12-22**: run 510 is a measured cause (Annex B). On a GPU the class stays HIGH until E4 measures it | E2 |
+| O3 | Mend the priority probe, then dispatch it again (tools and CI only) | **Yes, 2026-12-22** | E3 |
+| O4 | Bring the working branches onto `main` | **Yes, 2026-12-22**, one repository at a time, each with its CI green on the merge | E0 |
+| O5 | Patterns' LICENSE: `main` deleted it, the branch still has it; a merge deletes it | **Remove it, 2026-12-22**: gone from the branch (Patterns `bb35e29`) | E0 for Patterns |
+| O6 | OGraf as the export format for lower thirds | **Yes, 2026-12-22**, after E7's proof | E8 |
+| O7 | Which machines are the lab: the show laptop first, and any capture card, second display, webcam or projector with it | Say what exists (not answered) | E4 |
+| O8 | Asset Studio: a command-line tool inside the Patterns tree now; a window of its own, or its own repository, only when somebody without Patterns needs it | **Yes, 2026-12-22** | E7's shape |
 
 ## 4. The units
 
@@ -111,10 +111,19 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 | E13 | Patterns | Every name draws, or the desk says so | none | M |
 | E14 | Patterns | A layout per screen shape; only what changed is rendered | E7 | M |
 | E15 | Patterns, PlayMap | Packages taken in, staged, swapped and rolled back | E8 | M |
+| E16 | Patterns | Web video that plays smoothly | the owner's choice of route, after the show laptop runs Round 102 | S, then M |
+
+| E17 | Patterns, then PlayMap | IMAG: a camera to the room's screen, measured and then shortened | a capture card and a camera (O7) | S to measure |
+| E18 | PlayMap, then Patterns | Output timing by hand: a picture delay per output, set by eye against a moving pattern | nothing to build; two real displays to prove | S |
+
+**Landed (2026-12-22):** E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511
+(Annex B). E0: PlayMap's `main` holds its branch (`17df79e7`); Patterns' `main` holds its branch to `bb35e29` (`4a9bcc9`), and takes Round 102
+(`fa8a4dd`) once its Linux suites are green: on Windows' own WebView2 its page gave 64 frames a second, and a second start was refused as found.
+Stagewatch's waits for run 51182822680, after three faults in its checks that only Windows and an IPv6 machine show (`80a7f41`). Next: E13.
 
 ### E0. Branches onto `main`
 Merge, never rebase or squash: other papers cite these commits. Per repository: merge, the tree's whole validate, push, CI green.
-Patterns waits on O5. AGMessage is its own session's. **Done when** `main` holds each branch's head and a fresh clone of `main` builds.
+AGMessage is its own session's. **Done when** `main` holds each branch's head and a fresh clone of `main` builds.
 
 ### E1. The heartbeat
 Annex A is the brief. **Done when** a held thread pool and a held supervisor each fail to look like a frozen engine, and a frozen
@@ -232,6 +241,44 @@ and runs out of the bar. Nothing found warns of either.
 - **Proof:** the paper's P1 and P2: a package made on one machine opens on another with no relinking; the alpha edge is right over three colours in both apps; a
   tampered file is refused by name; playback at rate is a lab line (E4), not claimed.
 
+### E16. Web video that plays smoothly
+Asked by the owner on 2026-12-22 ("YouTube playback is still poor"). The full weighing, and what PlayMap's player lends, is Patterns'
+`docs/WEB-VIDEO.md` §7.
+1. **Done, Patterns Round 102:** a reused buffer drew an older picture on a graphics card, and a page lost its full-rate frames as it opened its
+   next document. Both are measured on a Linux bench, neither on the show laptop.
+2. **Next, small:** late, dropped and repeated frames counted for each clip; a clip's frames chosen by the show clock; the next playlist item
+   opened early. All three help clips and streams, and the first decides whether FFmpeg beside libVLC is ever worth its size.
+3. **The stream route:** the resolver's new need (Deno) checked and named on the desk, a dated tool said plainly, the page as the fallback. The
+   operator's choice per item: YouTube's terms allow its embedded player and restrict other access without permission.
+4. **A trial, only if pages are still not smooth:** WebView2 captured on the card, on a Windows machine with a GPU. **Pass:** 60 pictures a second at
+   1080p for ten minutes.
+
+### E17. IMAG
+Asked by the owner on 2026-12-22. Patterns' `docs/PLAYER-RESEARCH.md` §9 holds the estimate: about 75 to 115 ms from stage to screen with its
+low-latency and direct-output ticks, 175 to 215 without, none of it measured.
+1. **Measure first:** `docs/QUALIFICATION.md` §2 on the show laptop with a real card, a phone at 240 frames a second counting the whole chain.
+2. **Patterns' own capture (Media Foundation)** only if the reading says the app's share matters: on paper it saves about 6 ms.
+3. **PlayMap** has the better design (about 1.5 to 2.5 frames from the card to the scan-out) and has not built it: round 3's wp3-capture. Until then a
+   capture card on its air most likely does not open. IMAG is Patterns' job today.
+
+### E18. Output timing by hand
+Asked by the owner on 2026-12-22: where the hardware gives no control, is a fine timing adjustment useful? Yes, for one of three faults.
+
+| What is seen | A hand trim | What mends it |
+|---|---|---|
+| Two screens a frame or more apart (one display is slower) | **Yes**, in whole refreshes | the delay below |
+| Two screens less than a refresh apart, or slowly slipping past each other | No: each display shows a picture only at its own refresh, so a delay moves it by whole refreshes, and a fixed one goes stale | hardware lock (PlayMap's wp3-framelock), or one clock feeding every display |
+| A tear across one picture | No | that output's own wait for its refresh |
+
+**Today.** PlayMap has the delay: each output's input lag in milliseconds (`Output.LatencyMs`, 0 to 500) holds the faster outputs back whole frames, and
+STATE says what is left over (`latencyResidualMs`, half a frame at most). It has no way to set it by eye. Patterns delays sound by output and has
+SYNC CHECK's flash, but no picture delay.
+1. **PlayMap:** a setting mode on the desk. A bar sweeps across every output with frame numbers; a person presses one frame earlier or later until they
+   agree, or films it and types the two numbers. Beside it, the measured phase and the next slip, with an amber line where only hardware can help.
+2. **Patterns:** the same delay per screen, 0 to 8 frames, off by default. It costs memory for each held frame and adds latency, so a screen
+   carrying IMAG (E17) is never the one held back without a warning.
+3. **Proof:** the delay in frames on the test clock in both apps; by eye and phone camera on two unlike displays (a lab line).
+
 ### Later, each on its own evidence
 - **A flash warning** over rendered clips using EA's IRIS library: a warning before doors, never a certificate. Its licence file was not found at the usual path, so that is checked first.
 - **Brand import** from a design-tokens file (the W3C community group's 2025.10 format): colours and type sizes only.
@@ -292,6 +339,24 @@ browser engine Patterns uses, and the reuse of the scanner's decoder for E6, are
 
 ---
 
+## 10. A proposal: checks that fit the change
+
+The owner asked whether small fixes need every suite. **They do not, if CI keeps running everything.** Measured on this bench and in CI on 2026-12-22:
+PlayMap's suites take 2 m 10 s (Core), 1 m 9 s (Render), 9 m 40 s (Engine), 1 m 55 s (App) and 54 s (Net), and a push to it 15 to 23 minutes of CI
+whatever changed. Patterns' push takes about 30 minutes, nearly all of it the App suite; its Core and Rendering suites take 13 and 17 s.
+
+| Change | Before the commit | Before `main`, a round's close or a release |
+|---|---|---|
+| Papers and words | the tests that read that paper | nothing more |
+| A tool or CI script | that tool's build and its self-check | nothing more |
+| A small fix inside one project | the build, the touched classes' tests, that project's suite | every suite |
+| Shared code: the core, the wire, rendering, threads, settings on disk | every suite that can reach it | every suite |
+
+- CI runs every suite on every push, as now, and is read before anything goes onto `main`. A red run is mended before the next unit.
+- Small commits are pushed together. No test is skipped, disabled or weakened, and a fault found by CI alone earns a local test.
+- **Not proposed:** leaving CI out for papers. It saves machine time, not waiting time, and some papers are held to the code by tests.
+- The briefs' wording is the owner's. Until they say yes, the briefs hold as written.
+
 # Annex A. E1's brief: the heartbeat with no round trip
 
 From the read-only design check of 2026-11-22 on Mapper `990847f3` (two readers and a judge). Its working notes were in a session's scratch folder
@@ -340,7 +405,7 @@ be read; or the render loop allocates.
 **Known limits:** the system counter through sleep is unmeasured; a dead render loop writes "unknown" and is not restarted, as today; any
 process of the show user can forge the record, the same trust as HEALTH today.
 
-# Annex B. Run 510: what the node's process class costs
+# Annex B. Runs 510 and 511: what the node's process class costs
 
 The fourth `prioritycost` dispatch, on Mapper `990847f3` (Actions run 44985717411), checked by two readers and an adversarial check. The
 working notes are gone; the raw artifact stays on GitHub until 2027-02-20. A hosted Windows Server VM: 4 logical processors on 2 cores, no GPU,
@@ -360,6 +425,19 @@ two legs a kind.
 - **The probe's sampler distorts legs with one processor free:** raised to High, it takes that processor. Those legs must not be set beside
   run 502's. It wrote no row in 8 of 34 legs and only late rows in 3.
 - **It cannot say** what a node costs with a GPU, decoding at full rate, or with the desk in front on Windows 11. It does not decide the default class.
+
+**Run 511** (Actions run 51165848096 on `16aca4a1`, the probe mended by E3; the same kind of machine) agrees, and fills the gap:
+
+| Beside a Normal process that alone misses 0 of 1200 frames | Node's processors | The Normal process |
+|---|---|---|
+| Node at HIGH | 3.83, 3.85 of 4 | finished 35 and 38 of 1200 frames |
+| Node at NORMAL | 3.00, 3.28 | missed 326 and 229 of 1200 (27 and 19 %) |
+| Node at NORMAL and a 4-thread Normal burner | 1.36, 1.76 | missed 378 of 710 and 476 of 1013 (53 and 47 %) |
+| Node at HIGH and that burner | 3.80, 3.83 | finished 15 of 1118 and 14 of 1200 |
+
+- The four threads are Mesa's, read by module: about 88 % of the HIGH node's time. HIGH bought the node about one picture a second (6.8 to 7.1
+  against 5.3 to 6.0). E2 stops a node claiming HIGH there.
+- The sampler wrote through the whole job for less than a tenth of a processor, and no burner was late. It still cannot say what run 510 could not.
 
 # Annex C. The trial behind E7 and E13
 
