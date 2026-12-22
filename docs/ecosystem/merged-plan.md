@@ -1,0 +1,278 @@
+# The merged plan: what follows the trains (2026-12-22)
+
+The owner handed in "Patterns ecosystem engineering and implementation plan", revision 1.0 of 22 December 2026 (below, "the
+proposal"), and on 2026-12-22 asked for it to be merged into the plan of record. This file is that merge. It was written from the
+trees at the heads in §1 and from the outside sources in §9, by reading; nothing was built, run or measured for it.
+
+- `master-plan.md` stays the plan for Show Bus and PeerLink: its trains, unit ids and rules R1 to R7 are unchanged.
+- PlayMap's `docs/round3/PLAN.md` stays the plan for the installed node and Direct3D 12.
+- This file adds units E0 to E12 (E, so none is taken for a roadmap or round 3 M-number) and the owner's decisions O1 to O7, says what the proposal's packages became (§2) and what was declined (§6).
+- **Writing a unit here does not start it.** Each starts on the owner's word; §3 lists the decisions that gate them.
+
+## 1. The baseline, corrected
+
+The proposal reviewed old commits. The current work is on the designated working branch, the same name in every repository.
+
+| Repository | Proposal reviewed | Head read here | Ahead of the reviewed commit | Against `main` |
+|---|---|---|---|---|
+| Patterns | `2746612e` (Round 85.7) | `d7ef79a` (Round 101 closed) | 95 commits | 347 ahead; `main` holds one commit the branch lacks (`fb06999`, "Delete LICENSE") |
+| PlayMap (repo Mapper) | `f6470944` (`main`) | `990847f3` | 48 | 48 ahead, none behind |
+| Stagewatch | `af2f3e6b` (`main`) | `97f45c8` | 142 | 142 ahead, none behind |
+| AGMessage | `4415e6e8` (`main`) | `4415e6e8` | 0 | equal; its own session holds its later work |
+
+A trial merge of each branch into its `main` has no text conflict (`git merge-tree`, 2026-12-22). That says nothing about
+the build or tests of the result.
+
+## 2. What the proposal's packages became
+
+| Proposal | Verdict | Why, and where it goes |
+|---|---|---|
+| §1 working rules, §10 evidence contract | Taken | They agree with "attempts are not facts". PASS, FAIL, BLOCKED or NOT RUN with the environment named; a simulated pass never clears a hardware gate. E4 uses the record |
+| B0 baseline | Done here (§1) | Repeated at each unit's start by R6 |
+| I1 prove the existing connection | Mostly built | The interop lane (`tests/interop`, `docs/BUILD.md`) runs the four apps on one LAN and one laptop. Left: a lost answer to a GO (E5), PlayMap's timer row, AGMessage's current version |
+| I2 interchange records | Mostly built | Event trace: receipts, request ids and `unconfirmed` (Show Bus §3, §13). Stage view: MVR in, not a private format (E9). Media descriptor: E8's manifest. Preview lease: round 3's texture work |
+| Asset Studio A1, A3 | Reshaped | Patterns already has the keyframed lower-third designer, branding and the CSV or Excel people sheet. What is missing is export (E7, E8). No separate application until a user needs one without Patterns |
+| Asset Studio A2, 3D stills | Later, smaller | E12, with Blender run as a separate program |
+| R1 backend comparison | Declined | Decided: Direct3D 12 through TerraFX behind the RHI, OpenGL the reference (round 3 D1 to D3). The backend itself is not built yet; round 3 builds it |
+| R2 protect the live frame | Taken as checks | Bounded latest-wins previews, no readback in the present path, counted copies: round 3 already says so |
+| R3 realistic viewer | Declined | No operator need shown. Eyelines and occlusion stay a technical view, if asked for |
+| U1, U2 desk rules and trials | Taken in part | The five uncoached tasks and the "fail the release if" list join PlayMap's lab line L19. The external style tool is a reading reference only |
+| Q1 to Q3 on AWS | Declined as the default | §5 |
+| Q4 independent calibration | Taken | E11 |
+| H1, H2 rigs and gates | Taken | They sit beside round 3 §7's lab lines through E4. The 15 ms (50 fps) and 12.5 ms (60 fps) p99 GPU targets are provisional, never a presentation claim |
+| H3 competitors | Taken, corrected | Add Resolume 7.26's own MCP servers and MadMapper 6's timeline to PlayMap's `docs/COMPETITIVE.md` when it is next edited |
+
+## 3. The owner's decisions, open
+
+None was answered by "write merged plan".
+
+| # | Decision | Recommended | Gates |
+|---|---|---|---|
+| O1 | Build the heartbeat with no request and reply in place of fix-engine-health-thread (Annex A) | Yes | E1; wp3-stability item 3 lands after it |
+| O2 | A node whose renderer is software does not claim HIGH, and says so | Yes: run 510 is a measured cause (Annex B). On a GPU the class stays HIGH until E4 measures it | E2 |
+| O3 | Mend the priority probe, then dispatch it again (tools and CI only) | Yes | E3 |
+| O4 | Bring the working branches onto `main` | Yes, one repository at a time, each with its CI green on the merge | E0 |
+| O5 | Patterns' LICENSE: `main` deleted it, the branch still has it; a merge deletes it | The owner's alone | E0 for Patterns |
+| O6 | OGraf as the export format for lower thirds | Yes, after E7's proof | E8 |
+| O7 | Which machines are the lab: the show laptop first, and any capture card, second display, webcam or projector with it | Say what exists | E4 |
+
+## 4. The units
+
+Order: E0 to E3 first (they protect the show or everything after them), then E4 to E6 (evidence), then E7 to E10 (what an operator
+gains), then E11 and E12. A unit may start when its needs are met; one unit is in progress per tree. Size is a judgement
+(S: one batch; M: a few; L: a round), not a measured estimate, except E1's.
+
+| Unit | Tree | What | Needs | Size |
+|---|---|---|---|---|
+| E0 | all | Working branches onto `main` | O4, O5 | S each |
+| E1 | PlayMap | The heartbeat with no round trip | O1 | L: about 1,100 to 1,400 lines, 18 files |
+| E2 | PlayMap | No HIGH class on a software renderer | O2 | S |
+| E3 | PlayMap | The priority probe mended | O3 | S |
+| E4 | PlayMap, Patterns | The one-command lab kit | O7 | M |
+| E5 | Stagewatch | Lane rows: a lost GO answer; the gaps §2 names | none | S |
+| E6 | PlayMap | Frames that identify themselves | none | M |
+| E7 | Patterns | Lower thirds out as files, and OGraf proved | none | M |
+| E8 | Patterns | OGraf export and the asset manifest | E7, O6 | M |
+| E9 | PlayMap | MVR stage import | none | M |
+| E10 | PlayMap | The baked backup show | E6, `EXPORT OUTPUT` | L |
+| E11 | PlayMap | Independent calibration truth | none | M |
+| E12 | tools | Stage stills from Blender | E9 | S |
+
+### E0. Branches onto `main`
+Merge, never rebase or squash: other papers cite these commits. Per repository: merge, the tree's whole validate, push, CI green.
+Patterns waits on O5. AGMessage is its own session's. **Done when** `main` holds each branch's head and a fresh clone of `main` builds.
+
+### E1. The heartbeat
+Annex A is the brief. **Done when** a held thread pool and a held supervisor each fail to look like a frozen engine, and a frozen
+engine is still stopped, on both CI jobs.
+
+### E2. No HIGH class on a software renderer
+When the GL renderer reads as a software one (llvmpipe, WARP, Microsoft Basic Render Driver), the node claims NORMAL, and
+preflight, STATE's process claim and the log say why. A person's own `MACHINE SET PROCESS` still wins, with a warning. **Proof:** a table test of renderer
+names (an unknown name keeps today's class) and an engine test with a fake renderer name. **Limit:** a node that saturates the
+processors for another reason is not covered; that waits on E4.
+
+### E3. The priority probe mended
+From Annex B: one sampler for the whole job, started and raised before the first leg, its rows cut per leg by time; node-high-load's
+burner started before the node goes to work, and a late burner a named result, not a red job; Mesa's threads grouped by the module
+they start in; each thread's priority recorded; STATE's figures labelled as cached. Then one dispatch, read as the earlier ones were.
+
+### E4. The one-command lab kit
+One script on a Windows machine that lists the hardware, runs the checks that machine can answer and writes one evidence folder.
+- It reuses what exists: `docs/round3/lab/`, `bench/r3-present`, `tools/priority-probe`'s node legs (the show machine's figure for
+  the default class) and Patterns' `tools/show-machine.ps1`. It adds PresentMon, whose CSV gives the present mode, `DisplayedTime` and
+  `MsUntilDisplayed` per frame.
+- A line it cannot answer is NOT RUN with its reason. It installs nothing without asking, never runs on an armed show, and keeps
+  tokens, addresses and names out of the folder. A person reads the folder before it is committed.
+- **First lines, if the laptop allows:** the node's cost at HIGH and NORMAL with its GPU and the desk in front; Independent Flip on
+  the OpenGL path; the p99 targets of §2.
+- **Virtual displays** (a signed open-source driver) are for a separate test machine: many screens, EDIDs, hot-plug. They need an
+  administrator, say nothing about scan-out and never go on the show laptop.
+
+### E5. Lane rows
+A GO from Stagewatch to PlayMap whose answer is lost: exactly one advance, the receipt `unconfirmed`, no repeat on reconnect, PlayMap's
+own state read as the truth. The link's tests cover the outcomes; no lane row was found that loses a GO's answer. Then PlayMap's timer
+row and AGMessage's current version. **Later:** a recorded and scrubbed show journal replayed through the lane as a regression test;
+scrubbing by allow-list, since a journal can hold names and messages.
+
+### E6. Frames that identify themselves
+A test generator draws a strip on every output: frame number, output and node, Gray-coded, with check bits and each bit beside its
+inverse so exposure needs no guess. A reader takes a capture-card file or a camera's pictures and says which frame each output showed,
+and what was missed, repeated or out of step. PlayMap's scanner already decodes Gray code from a camera, so read that code first.
+**Proof:** the reader on rendered pictures with blur, noise and tearing; a wrong read refused by the check bits, never guessed.
+**Limits:** a camera shows which frame, not sub-frame timing (exposure, rolling shutter); that stays a photodiode's (L1, L12).
+
+### E7. Lower thirds out as files, and OGraf proved
+1. Render an existing lower-third design, from the absolute frame number, to a still and a PNG sequence with alpha, one set per row of
+   the people sheet, by the same renderer the air uses. Rendered beside the final name and renamed whole; a failure leaves the last good set.
+2. Encode it to a file PlayMap plays. **PlayMap keeps image sequences as they are and does not optimise them** (`OptimisePlanner.cs`,
+   `docs/OPTIMISE.md`), so a PNG sequence alone is not a delivery.
+3. The proof for O6: one design as an OGraf graphic, stepped with `goToTime()` in a pinned browser engine, compared with step 1's frames.
+
+### E8. OGraf export and the asset manifest
+OGraf (EBU, version 1, MIT) describes one HTML graphic that can run live, be rendered frame by frame offline, or both.
+- **Out:** a design becomes an OGraf package other systems can play, beside E7's files. The native designer stays the editor and the
+  air's renderer. Live OGraf inside Patterns is not promised: on the field machine web pages run at 20 fps (Patterns OPEN L10).
+- **In:** an OGraf template is somebody's code. It renders offline with no network, a time limit and a folder of its own.
+- **Manifest:** hashes, size, rational frame rate, frame count, alpha kind, colour, fonts and licence notes: the proposal's §3 media
+  descriptor and §4 output contract in one file. A missing font or a name too long is a named failure.
+
+### E9. MVR stage import
+MVR carries `VideoScreen` and `Projector` nodes with their transforms and geometry, so a drawing package's stage can arrive with units and
+placement. It is already in PlayMap's design as next-round work for fixtures (`docs/round2/design/led.md`); this widens it to screens
+and projectors. An import is a proposal the operator accepts: it never moves an existing surface. **Proof:** an asymmetric test stage
+whose labelled corners come back without mirror, turn or scale error; an archive with a path outside its folder refused.
+
+### E10. The baked backup show
+Each output rendered already warped, blended and corrected to an ordinary video file, for a simple player when the engine cannot run.
+It needs PlayMap's planned deterministic `EXPORT OUTPUT` (roadmap M9), which comes first.
+- Only for content that is a pure function of show time: no live feed, camera or interaction, and the bake says what it left out.
+- The bake carries the hash of the project, calibration and media; any change marks it stale in preflight.
+- One output has one owner: the player never runs beside the engine on an output. Taking over is a person's act.
+- **Proof:** the bake against the engine's own frames, pixel for pixel before encoding. Not proven by it: the switch in the room.
+
+### E11. Independent calibration truth
+`MultiProjectorSim` is PlayMap's own geometry testing PlayMap's own solver. Render a plane, an angled box and a curved wall with known
+projector and camera poses in Blender, keep the truth beside the pictures and out of the solver's reach, and include one case that
+cannot be solved: a confident wrong answer fails. Rendered fixtures are committed small or generated, never fetched by a test.
+
+### E12. Stage stills
+Front, oblique and audience views of an E9 stage rendered by an installed Blender as a separate process. Offline only, never on a
+machine carrying a show. Bundling Blender would bring its GPL terms, so it is not bundled.
+
+## 5. Where evidence comes from
+
+| Question | Use | It does not show |
+|---|---|---|
+| Logic, wire, recovery between apps | The interop lane | Windows, a real switch or venue network |
+| Windows, shaders, packaging | The Windows CI jobs | A GPU, displays, timing |
+| GPU cost, present mode, the desk in front | E4 on the show laptop | Other vendors' hardware |
+| Which frame each display showed | E6 with a capture card or camera | Sub-frame timing |
+| Light, colour, alignment | Two projectors and a camera (L24) | Another venue |
+
+**AWS is not the default lab.** The saved design's two guests have 2 processors and no GPU each: they would measure software drawing
+(Annex B), and a VPC does not carry ordinary LAN broadcast, which the interop lane's bridge does. It stays an option for one question, two real
+Windows machines on a network, if a second machine is not to hand. A hosted GPU runner costs $0.102 a minute for Windows by GitHub's published
+price; whether this account may use one was not checked. Any spending is the owner's.
+
+## 6. Declined
+
+- Diligent as a third backend or a viewer, and both projects named Prisma: the renderer is decided, prisma-engine is a personal showcase,
+  and prisma-render calls itself experimental and runs on Windows only through WSL 2.
+- A Lottie runtime (Skottie or ThorVG) inside the apps: revisit only if a client supplies Lottie files.
+- A separate Asset Studio application, a private recipe format, a plugin framework, a second truth for the show.
+- Projector models learned by Gaussian splatting: research to watch, not a unit.
+
+## 7. The first joined-up milestone
+
+The proposal's awards evening, narrowed: a title and two name variants from E7, a two-second numbered clip with E6's strip, one
+3072 × 3072 wall. Import without relinking; one GO from the desk advances once; a Stagewatch timer and one hall message arrive; the PlayMap
+desk is closed and reopened with the picture unbroken by the strip's own count. Every hardware guarantee not tested is listed as such.
+
+## 8. What this plan does not know
+
+No figure here comes from a GPU, a display or an operator. Sizes are judgements. The branches' merge results are not built. OGraf in the
+browser engine Patterns uses, and the reuse of the scanner's decoder for E6, are read as likely and not tried.
+
+## 9. Sources (read 2026-12-22)
+
+- OGraf specification and licence: https://github.com/ebu/ograf
+- MVR specification: https://github.com/mvrdevelopment/spec/blob/main/mvr-spec.md
+- PresentMon console: https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md
+- Virtual Display Driver: https://github.com/VirtualDrivers/Virtual-Display-Driver
+- prisma-render at the proposal's pin (`docs/setup.md`): https://github.com/Mdx2025/prisma-render/tree/593d62b9e20330ead7118335a6d7ab8a62b76384
+- prisma-engine: https://github.com/deni2312/prisma-engine
+- GitHub runner prices: https://docs.github.com/en/billing/reference/actions-runner-pricing
+- From search results only, not opened: Blender's Python module (https://pypi.org/project/bpy/), Resolume 7.26
+  (https://resolume.com/forum/viewtopic.php?p=109039), GS-ProCams (https://arxiv.org/abs/2412.11762), MadMapper 6's timeline.
+
+---
+
+# Annex A. E1's brief: the heartbeat with no round trip
+
+From the read-only design check of 2026-11-22 on Mapper `990847f3` (two readers and a judge). Its working notes were in a session's scratch folder
+and are gone; this annex is what is kept.
+
+**Why not answer HEALTH from a snapshot, as first approved.** The control lane's tick is posted by a pool timer (`EngineCore.cs` 159), so
+the snapshot stops exactly when the pool is held. A door that works is a new loopback listener: a second exception to the bind rule, one slot
+a silent local client can hold, and a possible disk look inside `HealthNow` (`MediaBackend.Readiness`). A route on the shared port exists but
+changes how every wire connection starts.
+
+**An older gap it closes for the supervisor:** a node bound to a LAN address listens only there, while the supervisor asks 127.0.0.1, so
+the freeze rule could never arm. The armed pre-install check has the same gap and needs its own row; this unit does not mend it.
+
+**Nothing is at risk today:** the freeze rule is inactive while HEALTH carries no shown frames or GPU phase.
+
+**The design**
+- The supervisor makes one small pagefile-backed shared section per engine start, named from the same drawn digits as that start's stop event,
+  with an access list like it: the show user maps it to write, SYSTEM and administrators read, nobody may change the list.
+- The engine opens it from its `--stop-event` name and checks the owner.
+- The render thread writes one 64-byte record at the end of each frame under a sequence word, allocating nothing and waiting on nothing:
+  process id, system-counter stamp, frames, the sum of shown frames over open outputs, the stamp of its last change, the open count, the GPU
+  phase and epoch.
+- The supervisor reads it each step with no request and no deadline. Shown frames standing still is judged against the stale time, the record's age
+  against the silent time. A step that ran late decides nothing.
+
+**The leave**
+- New `src/PlayMap.Core/Machine/EngineBeat.cs` (layout, single writer, a reader of at most four tries); `SupervisorNames.cs`.
+- `src/PlayMap.Render/Engine/RenderEngine.cs`, `src/PlayMap.Engine/Rendering/RenderHost.cs`, `src/PlayMap.Engine/Host/EngineEntry.cs`: owned by
+  round 3 packages, so through the amendment lane (round 3 PLAN §5.7), said in the commit.
+- `src/PlayMap.Supervisor/Windows/SupervisorHost.cs`, `Native.cs`, `Policy/SupervisorCore.cs`, `SupervisorPolicy.cs`; the words in
+  `InstallFacts.cs` and `InstallPreflight.cs`.
+- Papers: the installer design §5, `INSTALL.md`, `ROADMAP.md`, round 3 PLAN, the stability design §4, `docs/wire/install.md`, `ARCHITECTURE.md`,
+  `PLATFORM.md`, `CARRYOVER.md`.
+
+**The tests**
+- Core: layout, round trip, an odd sequence reads "not seen", wrap, a bounded two-thread torn-read test.
+- Supervisor policy on the manual clock (about 12 rewritten): still frames stop, moving frames never do, a silent record stops, closed outputs or no
+  record never do, a hold followed by a fresh record stops nothing.
+- Windows only: the access list, a foreign owner refused, the engine opening and refusing the section.
+- The fence: every pool worker held, the record still advances for 2 s; it must fail when the write is moved to the pool. The render loop's
+  allocation fence stays flat.
+
+**Stop and ask if** it needs a listener, port, pipe or verb; the section cannot be made with that access list by documented calls; the owner cannot
+be read; or the render loop allocates.
+
+**Known limits:** the system counter through sleep is unmeasured; a dead render loop writes "unknown" and is not restarted, as today; any
+process of the show user can forge the record, the same trust as HEALTH today.
+
+# Annex B. Run 510: what the node's process class costs
+
+The fourth `prioritycost` dispatch, on Mapper `990847f3` (Actions run 44985717411), checked by two readers and an adversarial check. The
+working notes are gone; the raw artifact stays on GitHub until 2027-02-20. A hosted Windows Server VM: 4 logical processors on 2 cores, no GPU,
+two legs a kind.
+
+| Beside a Normal process that alone misses 0 of 1200 frames | Node's processors | The Normal process |
+|---|---|---|
+| Node at HIGH | 3.83, 3.84 of 4 | finished 17 and 29 of 1200 frames |
+| Node at NORMAL | 3.22, 3.24 | missed 262 and 285 of 1200 (22 to 24 %) |
+| Node at NORMAL and a 4-thread Normal burner | 1.62, 1.66 | missed about 47 % |
+| Node at HIGH and that burner | no window: the leg broke both times | finished 27 and 13 of 1200 in its own window |
+
+- **The load is mostly drawing.** Four unnamed threads, one per logical processor, took 87 to 89 % of the HIGH node's time; read as Mesa's software
+  rasteriser, not proven. The node saturated from its start, on its test card, before any clip. HAP work took 0.28 to 0.38 of a processor.
+- **Starting is starved too:** a Normal process beside the HIGH node took 16 to 22 s to its first line in three of four tries, the burner 24 and
+  35 s. That late burner is why the job was red; its written rules did not name the case.
+- **The probe's sampler distorts legs with one processor free:** raised to High, it takes that processor. Those legs must not be set beside
+  run 502's. It wrote no row in 8 of 34 legs and only late rows in 3.
+- **It cannot say** what a node costs with a GPU, decoding at full rate, or with the desk in front on Windows 11. It does not decide the default class.

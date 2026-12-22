@@ -278,6 +278,11 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
      fix-node-settings-missing-fields): a missing field reads as its default, the node says so once in its log, a test fences
      it.
 
+- On the handed-in "Patterns ecosystem engineering and implementation plan", revision 1.0 (2026-12-22), after its review against the
+  trees: "Write merged plan". Read as: write it into this folder (`merged-plan.md`) and link it from the guide. It starts no unit and
+  answers none of the open decisions (its §3: the heartbeat in place of fix-engine-health-thread, the class on a software renderer,
+  the probe's mends, the branches onto `main`, Patterns' LICENSE, OGraf, the lab's machines).
+
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
 user.email). The AUTHOR follows the repo: Stagewatch --author="jammin808 <b.rohleder@gmail.com>"; Patterns

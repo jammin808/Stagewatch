@@ -8,6 +8,7 @@ carry byte-identical copies of the contract, not of this folder.
 | File | What it is |
 |---|---|
 | `master-plan.md` | The plan of record: nine trains of units with their dependencies, rules R1–R7 near the top, each unit's `### <id>` section, and at the end the renumbering note (Patterns' rounds are the plan's P-number + 1 from Train 3 on) |
+| `merged-plan.md` | What follows the trains (2026-12-22): the owner's handed-in ecosystem plan merged with the trees as they stand; units E0 to E12, the open decisions O1 to O7, what was declined, the heartbeat's brief (Annex A) and run 510's findings (Annex B) |
 | `owner-answers.md` | Every owner answer, including each leave extension for PlayMap's fix batches and the commit identity rule |
 | `owner-decisions.md`, `owner-questions.txt` | The questions as asked and the decisions as recorded |
 | `<area>.md` | The source designs units cite (`spec-1-3`, `peerlink` (the §13 profile), `peerlink-*`, `eye`, `ecosystem-lane`, `cross-app-proposals`, `playout-links`, `windows-for-peers`, `peers-not-screens`, `patterns-playmap-side`, `agmessage`); `plan.md` is an older draft kept for its longer text; `plan-critique.md` the critique the plan answered |
@@ -15,7 +16,7 @@ carry byte-identical copies of the contract, not of this folder.
 | `data/` | `gaps.json` (G01–G49), `maps-lite.json`, `master-plan.json` (the units as data), `units/*.json` (each design's units) |
 | `workflows/` | The scripts each train ran (implement → adversarial review → fold-in and one commit per unit); the two chain templates in use now (`stagewatch-chain.js`, `patterns-chain.js`); `unit-brief.py`, which builds a unit's brief from this folder; and `patterns-app-parts.sh`, which runs Patterns' App suite as foreground parts. They name this folder by its path in a cloud checkout (`/home/user/Stagewatch/docs/ecosystem`); edit `S` if the trees live elsewhere |
 
-## Where the work stands (2026-11-22)
+## Where the work stands (2026-12-22)
 
 The owner paused the work on 2026-11-12 and lifted the pause on 2026-11-14 ("Continue development"). Every repository's work
 is on the session's designated working branch (the same name in all five repositories); each landed unit is pushed as it
@@ -571,8 +572,10 @@ lands, so a working tree holds at most the one unit in progress. AGMessage stays
     section the supervisor makes with the stop event's access list, written by the render thread each frame; no listener, port,
     pipe or verb; about 1,100 to 1,400 lines in about 18 files, three of them package-owned through the §5.7 lane). The
     owner's answer is awaited.
-  - Dispatched 2026-11-22 04:36 UTC: `prioritycost` on `990847f3` (the node legs as built). To read: its artifacts into
-    `ci<run>/pc` and a check adapted from `wf2/playmap-ci502-check.js`.
+  - Run 510 (`prioritycost` on `990847f3`, dispatched 2026-11-22 04:36 UTC): red by the probe's own rule, read and checked; the
+    findings are `merged-plan.md` Annex B, the heartbeat's brief its Annex A. The owner's decisions on both are open (its §3).
+  - On 2026-12-22 the session's container was replaced: every scratch path this guide names (`wf2/`, `ci480/` to `ci510/`, `pwsh/`) is
+    gone. What this folder and the CARRYOVER entries say of them is what is kept.
 - The readings and raw files are in the session's scratch (`wf2/ci480-findings.md`, `wf2/ci487-findings.md`, `wf2/ci490-findings.md`,
   `wf2/ci493-findings.md`, `wf2/ci498-findings.md`, `wf2/ci502-findings.md`, `ci480/` to `ci502/`); Mapper's CARRYOVER entries of fix-ci-stall-measure and fix-small-test-items carry runs 480 to 483 and the
   defect; fix-ci-nodehost-measure's entry is to carry runs 487 and 488 and the cause as read.

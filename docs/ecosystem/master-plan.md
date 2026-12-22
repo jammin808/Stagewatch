@@ -2,6 +2,8 @@
 
 Design only: no repo is edited and nothing is built. The JSON form of this plan is `design/master/master-plan.json`, and `design/master/build.py` builds both from `b1.py`–`b7.py` after checking them for cycles, unknown dependencies, later-train dependencies and gap and owner bookkeeping.
 
+What follows these trains is in `merged-plan.md` (2026-12-22); this plan's units, ids and rules are unchanged by it.
+
 ## Overview
 
 One plan for the four trees.
