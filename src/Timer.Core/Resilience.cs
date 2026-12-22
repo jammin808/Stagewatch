@@ -10,29 +10,48 @@ namespace Stagewatch.Core;
 /// </summary>
 public static class AtomicFile
 {
+    /// <summary>Read and write for this user alone: what an owner-only file and its temporary copy and backup carry off Windows.</summary>
+    public const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
     /// <summary>Write <paramref name="text"/> to <paramref name="path"/>. With <paramref name="isWhole"/>, the old file
-    /// is kept as <c>path.bak</c> when it passes. Throws <see cref="IOException"/> / <see cref="UnauthorizedAccessException"/>.</summary>
-    public static void Write(string path, string text, Func<string, bool>? isWhole = null)
+    /// is kept as <c>path.bak</c> when it passes. With <paramref name="ownerOnly"/>, off Windows the file, its temporary copy and its
+    /// backup are each readable and writable by this user alone from the moment each is made (<see cref="OwnerOnly"/>), whatever mode
+    /// an older file had; on Windows the folder's own permissions hold them. Throws <see cref="IOException"/> /
+    /// <see cref="UnauthorizedAccessException"/>.</summary>
+    public static void Write(string path, string text, Func<string, bool>? isWhole = null, bool ownerOnly = false)
+        => Commit(path, new UTF8Encoding(false).GetBytes(text), ownerOnly, isWhole is null ? null : () =>
+        {
+            if (!File.Exists(path)) return;
+            try
+            {
+                var old = File.ReadAllText(path);
+                if (old.Length > 0 && old != text && isWhole(old))
+                {
+                    if (ownerOnly) WriteOwnerOnly(path + ".bak", old);
+                    else File.Copy(path, path + ".bak", overwrite: true);
+                }
+            }
+            catch (IOException) { }   // the backup is a bonus; the write must still happen
+        });
+
+    /// <summary>Write <paramref name="bytes"/> to <paramref name="path"/>: the old file or the new one, never half of one, and no
+    /// backup. Throws <see cref="IOException"/> / <see cref="UnauthorizedAccessException"/>.</summary>
+    public static void Write(string path, byte[] bytes) => Commit(path, bytes, ownerOnly: false, null);
+
+    /// <summary>The bytes go to a temporary file flushed to the disk, <paramref name="beforeSwap"/> runs, then the file is swapped in.
+    /// An owner-only temporary file is made in that mode, so the file swapped in over the old one has it too.</summary>
+    private static void Commit(string path, byte[] bytes, bool ownerOnly, Action? beforeSwap)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var tmp = $"{path}.{Environment.CurrentManagedThreadId}.{Guid.NewGuid():N}.tmp";
         try
         {
-            var bytes = new UTF8Encoding(false).GetBytes(text);
-            using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
+            using (var fs = new FileStream(tmp, Create(ownerOnly)))
             {
                 fs.Write(bytes, 0, bytes.Length);
                 fs.Flush(flushToDisk: true);
             }
-            if (isWhole is not null && File.Exists(path))
-            {
-                try
-                {
-                    var old = File.ReadAllText(path);
-                    if (old.Length > 0 && old != text && isWhole(old)) File.Copy(path, path + ".bak", overwrite: true);
-                }
-                catch (IOException) { }   // the backup is a bonus; the write must still happen
-            }
+            beforeSwap?.Invoke();
             // Antivirus and backup tools sometimes hold the file for a moment: a few short retries.
             for (var attempt = 0; ; attempt++)
             {
@@ -46,6 +65,20 @@ public static class AtomicFile
             try { if (File.Exists(tmp)) File.Delete(tmp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
     }
+
+    /// <summary>A new file of its own, written through and never shared while open; off Windows owner-only from its creation when asked.</summary>
+    private static FileStreamOptions Create(bool ownerOnly)
+    {
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, Options = FileOptions.WriteThrough };
+        if (ownerOnly && !OperatingSystem.IsWindows()) options.UnixCreateMode = OwnerOnly;
+        return options;
+    }
+
+    /// <summary>
+    /// The backup of an owner-only file, owner-only throughout: written whole to a temporary file made in that mode, then swapped in,
+    /// so neither an older backup's wider mode nor a moment between a copy and a mode change lets another user read it.
+    /// </summary>
+    private static void WriteOwnerOnly(string path, string text) => Commit(path, new UTF8Encoding(false).GetBytes(text), ownerOnly: true, null);
 
     private static void Pause(int attempt) => Task.Delay(25 * (attempt + 1)).GetAwaiter().GetResult();
 
@@ -237,9 +270,12 @@ public sealed class FaultCounter
     }
 }
 
+/// <summary>One clock sample as a timed command reads it: the peer's clock minus ours, the round trip it was measured over, and how long ago (ms).</summary>
+public readonly record struct ClockSample(long OffsetMs, long RttMs, long AgeMs);
+
 /// <summary>
 /// A peer's clock offset, NTP-style (Show Bus §5): offset = ((t2 − t1) + (t3 − t4)) / 2, keeping the sample with the
-/// smallest round trip of the last 8 (the least delayed is the most honest). Thread-safe.
+/// smallest round trip of the last 8 (the least delayed is the most honest), each with the time it was taken (its t4). Thread-safe.
 /// </summary>
 public sealed class ClockOffsetEstimator
 {
@@ -247,17 +283,34 @@ public sealed class ClockOffsetEstimator
     /// <summary>Above this two machines disagree on what "14:30" is: say CLOCKS APART.</summary>
     public static readonly TimeSpan ApartAfter = TimeSpan.FromSeconds(2);
 
-    private readonly Queue<(long Rtt, long Offset)> _samples = new();
+    private readonly Queue<(long Rtt, long Offset, long At)> _samples = new();
 
-    /// <summary>One exchange: our send time t1, their receive t2 and send t3, our receive t4 (Unix ms).</summary>
+    /// <summary>One exchange: our send time t1, their receive t2 and send t3, our receive t4 (Unix ms), which is when it was taken.</summary>
     public void Add(long t1, long t2, long t3, long t4)
     {
         var rtt = (t4 - t1) - (t3 - t2);
         if (rtt < 0 || rtt > 60_000) return;   // nonsense: ignore
         lock (_samples)
         {
-            _samples.Enqueue((rtt, ((t2 - t1) + (t3 - t4)) / 2));
+            _samples.Enqueue((rtt, ((t2 - t1) + (t3 - t4)) / 2, t4));
             while (_samples.Count > Window) _samples.Dequeue();
+        }
+    }
+
+    /// <summary>
+    /// The sample with the smallest round trip among those taken no longer than <paramref name="maxAge"/> before
+    /// <paramref name="nowUnixMs"/> (this machine's clock, as t4 is), the newer of two equal ones; null when none is that recent.
+    /// A sample from after now (this machine's clock stepped back) is no sample to time a command by.
+    /// </summary>
+    public ClockSample? Best(TimeSpan maxAge, long nowUnixMs)
+    {
+        var limit = (long)maxAge.TotalMilliseconds;
+        lock (_samples)
+        {
+            (long Rtt, long Offset, long At)? best = null;
+            foreach (var s in _samples)
+                if (nowUnixMs - s.At is var age && age >= 0 && age <= limit && (best is null || s.Rtt <= best.Value.Rtt)) best = s;
+            return best is { } b ? new ClockSample(b.Offset, b.Rtt, nowUnixMs - b.At) : null;
         }
     }
 

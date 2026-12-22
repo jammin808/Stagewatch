@@ -30,6 +30,25 @@ public static class SnapshotJson
     /// <summary>Trusted callers (Companion, MCP): detail = the full operator frame.</summary>
     public static byte[] Serialize(ShowSnapshot s, bool detail) => Serialize(s, detail ? FrameAccess.Operator : FrameAccess.Public);
 
+    /// <summary>The frame's own last field while its producer is stuck, appended at the end of its object: <c>"stuck":true</c>.</summary>
+    public const string StuckField = "\"stuck\":true";
+
+    /// <summary>
+    /// What a door that answers by request (<c>GET /api/state</c>) serves while the show thread is stuck: the last frame for
+    /// <paramref name="access"/>, its room verdict (the operator's <c>network</c>, where it has one) the stuck one, never the verdict the
+    /// frame was built with, and <see cref="StuckField"/> appended last — so a reader never takes its time as current. Every other field
+    /// is as the frame was built, before the stall. A live frame carries no <c>stuck</c> field of its own at the top.
+    /// </summary>
+    public static byte[] Stuck(ShowSnapshot s, FrameAccess access)
+    {
+        var frame = Serialize(s.Network is null ? s : s with { Network = PreflightWire.StuckVerdict }, access);
+        var tail = ",\"stuck\":true}"u8;   // StuckField, then the object's end
+        var stuck = new byte[frame.Length - 1 + tail.Length];
+        frame.AsSpan(0, frame.Length - 1).CopyTo(stuck);
+        tail.CopyTo(stuck.AsSpan(frame.Length - 1));
+        return stuck;
+    }
+
     public static byte[] Serialize(ShowSnapshot s, FrameAccess access)
     {
         var detail = access != FrameAccess.Public;
@@ -182,6 +201,12 @@ public static class SnapshotJson
                 w.WriteNumber("duration", po.DurationSeconds);
                 w.WriteBoolean("running", po.Running);
                 w.WriteString("source", po.Source);
+                w.WriteString("link", po.Link);
+                w.WriteString("node", po.Node);
+                // What the link the clip came from stands on (Show Bus 13.16.3), appended: its level, proof and scope.
+                w.WriteNumber("level", po.Level);
+                w.WriteString("proof", po.Proof);
+                w.WriteString("scope", po.Scope);
                 w.WriteEndObject();
             }
             else w.WriteNull("playout");
@@ -311,6 +336,78 @@ public static class SnapshotJson
             w.WriteEndObject();
         }
         w.WriteEndArray();
+
+        // The approval desk is the operator's: what waits, the next proposal's line (fenced when it was proposed; a summary's length of
+        // it, marked when that is not the whole) and the apps a line could go to. After every field older readers match, so each
+        // stands where it stood.
+        if (operatorView) WriteDesk(w, s.Desk);
+
+        // The room's verdict is the operator's too, before the windows: ready while no row of the preflight is red. Left out
+        // by a host that keeps no preflight, so a reader never takes a missing verdict for a ready one.
+        if (operatorView && s.Network is { } n)
+        {
+            w.WriteStartObject("network");
+            w.WriteBoolean("ready", n.Ready);
+            w.WriteNumber("red", n.Red);
+            w.WriteNumber("amber", n.Amber);
+            w.WriteBoolean("stuck", n.Stuck);
+            w.WriteEndObject();
+        }
+
+        // The controlled windows are the operator's (Show Bus 12.10): each one's light, whether it shows what it was sent, whom it is
+        // granted to and what its holders claim — never a token or a path. After every field older readers match, and only while there
+        // is a window, so a frame with none reads as it did; public and public-detail frames carry none.
+        if (operatorView && s.Windows.Count > 0)
+        {
+            w.WriteStartArray("windows");
+            foreach (var v in s.Windows)
+            {
+                w.WriteStartObject();
+                w.WriteString("name", v.Name);
+                w.WriteString("light", v.Light);
+                w.WriteBoolean("inStep", v.InStep);
+                w.WriteBoolean("hold", v.Hold);
+                w.WriteString("showing", v.Showing);
+                w.WriteString("granted", v.Granted);
+                w.WriteString("on", v.On);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
+    }
+
+    private static void WriteDesk(Utf8JsonWriter w, DeskSummary d)
+    {
+        w.WriteStartObject("desk");
+        w.WriteNumber("pending", d.Pending);
+        if (d.Next is { } n)
+        {
+            w.WriteStartObject("next");
+            w.WriteString("id", n.Id);
+            w.WriteString("from", n.From);
+            w.WriteString("target", n.Target);
+            w.WriteString("line", n.Line);
+            w.WriteString("risk", n.Risk);
+            w.WriteBoolean("collects", n.Collects);
+            w.WriteBoolean("cut", n.Cut);
+            w.WriteString("fromId", n.FromId);
+            w.WriteString("targetId", n.TargetId);
+            w.WriteEndObject();
+        }
+        else w.WriteNull("next");
+        w.WriteStartArray("apps");
+        foreach (var a in d.Apps)
+        {
+            w.WriteStartObject();
+            w.WriteString("id", a.Id);
+            w.WriteString("name", a.Name);
+            w.WriteString("kind", a.Kind);
+            w.WriteBoolean("collects", a.Collects);
+            w.WriteBoolean("verified", a.Verified);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteEndObject();
     }
 
     public static byte[] SerializeConfig(RemoteConfig c)
@@ -381,6 +478,32 @@ public static class SnapshotJson
             {
                 w.WriteStartArray("features");
                 foreach (var f in c.Features) w.WriteStringValue(f);
+                w.WriteEndArray();
+            }
+            if (c.PlayoutLinks is not null)
+            {
+                w.WriteStartArray("playoutLinks");
+                foreach (var l in c.PlayoutLinks)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("name", l.Name);
+                    w.WriteString("kind", l.Kind);
+                    w.WriteString("label", l.Label);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+            }
+            if (c.Peers is not null)
+            {
+                w.WriteStartArray("peers");
+                foreach (var p in c.Peers)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("id", p.Id);
+                    w.WriteString("name", p.Name);
+                    w.WriteString("kind", p.Kind);
+                    w.WriteEndObject();
+                }
                 w.WriteEndArray();
             }
             w.WriteEndObject();

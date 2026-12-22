@@ -8,8 +8,238 @@ runs on the same single show loop as 1.x.
 The running order, remotes, Companion, PowerPoint, Q&A, triggers, rehearsal ghost and the CSV report are **Pro**.
 The crew loop and show kit are **Production**: acknowledged cues, departments, green-room calls and pocket buzz,
 the end-of-show forecast and curfew trim suggestions (producer assistant), the multi-room dashboard, cue lights,
-LTC and the time-server drift check, vMix VT countdowns, speech pace, the full printable report and MCP.
+LTC and the time-server drift check, vMix VT countdowns and Patterns and PlayMap playout links, speech pace, the full
+printable report and MCP.
 The 14-day trial has everything. See [LICENSING.md](LICENSING.md).
+
+## 2.24: other apps see the room as it is
+
+WHATS_NEXT.md has the upgrade notes and what this release did not do, and REMOTE.md every item and row of the context.
+
+- **What Stagewatch tells other apps about itself is drawn once, the way it is.** Patterns' Eye, an AI agent (MCP `get_context`) and
+  any app that reads Stagewatch's context now get its links as edges to the apps they reach: each playout link to the Patterns desk
+  or PlayMap node it drives, each show app following the timer, and each window to the app a grant gave it to. Whether the other end
+  proved who it is is said on each link (*node 9f8e7d6c* once proved, *not proved* until then), so a reader never draws a guess as a
+  fact.
+- **A show app linked without the proof is amber on its own link.** PlayMap and AGMessage, which do not prove their keys with LINK
+  yet, show amber on their own link in Stagewatch's context while they are connected — *level 0: a bound node key proves it, no
+  LINK* — so the context's light is amber too. The headline other apps quote stays the show's own: it does not change as an app
+  joins or leaves.
+- **The clock each playout link measured** is there when it is in step, green with its error, not only when it is apart.
+- **A frozen show is red everywhere it counts.** If the show thread stops turning over, the timer, the running order and the VT
+  countdown all go red in what other apps read, saying so in place of a time.
+- **What is written for a person stays on this desk.** A message's words, an audience question and a nudge are no longer in what
+  other apps or their AI read of Stagewatch (the context's cues and recent lines say a message went, and who answered it); this
+  desk's own assistant still reads them.
+- **A window held by a plain browser says by what.** A window's words (in Screens → Windows as in the context) end with *a browser
+  (Chrome on Windows) on this PC* or *… on the network* while a browser holds it by its own address — never the address.
+- Nothing else changes on the desk, on a deck, in a browser page or in the Companion module. Not walked on Windows yet: the window
+  words in Screens compile and have not been seen; WHATS_NEXT.md says what the release did not do.
+
+## 2.23: playout links prove themselves to Patterns
+
+WHATS_NEXT.md has the upgrade notes and what this release did not do, and REMOTE.md every change on the wire.
+
+- **The Patterns link proves itself both ways.** Against a Patterns desk from its Round 98, a playout link proves its key without
+  sending it and checks Patterns' proof before it takes anything from it, so a machine between the two cannot pass itself off as
+  Patterns. Give the link an app key Patterns issued (`ptk_…`, made on Patterns' Nodes page with KEY MAKE) in the token's place —
+  the best setup, plain or TLS — or keep the pairing token and set the link's transport to **wss**: the token then proves itself
+  inside TLS, the link is pinned to Patterns' certificate and keeps a floor, so it never falls back to less without you. A link
+  left on **auto** with a token works as in 2.22 and says how it would prove itself both ways.
+- **The key Patterns enrols.** A token proved inside TLS makes Patterns enrol a key for this link at `follow`; the desk keeps it
+  sealed beside the token and says so by its id on the status line. From the link's next connection it stands on that key, and
+  a `follow` key may read Patterns but not drive it — **until Patterns' operator raises it (KEY BIND), VT presses to that desk are
+  refused before anything is sent.** For a link that must keep driving after a cable blip or a restart, use an issued key at
+  `drive`.
+- **The link says what it may do before you press.** A link Patterns allows only to follow or post stays amber, its status says
+  why and who raises it, and the VT chip's entries are greyed with the same words.
+- **When something is refused, the way back is on the status line.** Right-click it: *Lower …'s floor* (when you know the desk
+  now proves itself with less, an older build for one) and *Forget the key … enrolled for this link* (when Patterns no longer
+  holds it), each with one row in the show log. Neither can be done from a deck, a browser, OSC, an AI or a script.
+- **GO answers honestly.** On a link that proved itself both ways, a Patterns `CUE GO` reads *accepted* until Patterns says it ran
+  (or did not), with how late; a GO caught by a dropped cable is asked about once the link is back and never sent twice.
+- **PlayMap** nodes are linked as in 2.22 (level 0, amber, *legacy*) until PlayMap's own side of the proof lands.
+- Not walked on Windows yet: the status line's entries, the greyed VT entries and the enrolment words compile and have not been
+  seen; WHATS_NEXT.md says what the release did not do.
+
+## 2.22: show apps prove themselves, windows for Patterns and PlayMap, and every door proposes to other apps
+
+WHATS_NEXT.md has the upgrade notes and what this release did not do, and REMOTE.md every change on the wire.
+
+- **Show apps prove their keys without sending them.** Patterns (from its Round 96) and any show app that speaks Show Bus LINK
+  prove their node key on Stagewatch's `/ws`, bound to the certificate they saw, so the key never crosses the network and another
+  machine between the two cannot pass the proof on. From another machine only over HTTPS; the 2.18 node link with the key in its
+  header still works. Revoking a key ends its link at once.
+- **A key sent in clear is marked.** A key that reached Stagewatch unencrypted from another machine says so on its row in
+  Settings → Remote (*seen in clear from … — replace this key*), in the show log and in the context, amber: revoke it, make a new
+  one and turn HTTPS on. Such a key gets no window.
+- **Give a window to a show app.** Screens → Windows → select a window → **Grant…** (or right-click → **Grant to ▸**), or the show
+  app's row in Producer → Show network → **Grant a window ▸**: Patterns gets an address of its own for that window and shows it
+  where its operator puts it (staged, then taken to air on the Patterns desk); PlayMap is told to draw it. Up to 4 apps per window.
+  The address goes only to that app's own proved link, never into a list, frame, log or the context. The **Granted to** column says
+  where each grant stands, with a shape beside its colour (✓ shown, ■ held or open, ○ sent and not yet acknowledged, or not linked, △ needs you), and the window's
+  light and words say what its viewers show, then each grant, then where its holders say they show it (*Patterns FOH says: Screen
+  2 — LED wall*). **Withdraw ▸** ends a grant; **Revoke** gives the window and every grant a new address. A grant that ends draws
+  plain black on the app, never a stale page.
+- **A grant is a person's act.** It is made at the desk, or over HTTP or a WebSocket with the PIN or a control key. A Companion or
+  OSC button asks it of you: it waits in **Copilot** as a high proposal for you to approve, and a deck can reject it but never
+  approve it.
+- **Decks drive other apps too (release B).** Companion and OSC from this PC or an address in Settings → Remote → **May drive other
+  show apps** send another app a line it lists (`PEER`) and approve or reject what waits on the desk (`DESK APPROVE|REJECT`, a high
+  one by a second press). The module's *Desk* actions, variables and feedbacks follow the desk, and Stagewatch tells each deck what
+  its address may do (`ACCESS`), so a key it would refuse is greyed.
+- **The copilot plans for every app.** Ask "we're late — cue PlayMap's next playlist and tell the board": a plan's step may be another
+  app's line, shown **→ PlayMap Hall** above it, rated by that app's own list of verbs, never by the model. **Run ticked steps**
+  sends each through the desk in order and waits for the app's answer; a step the app would now refuse, or rates higher than you
+  were shown, stops the run before anything goes, and a step that fails stops the steps after it.
+- **AI agents propose to other apps (MCP).** An agent's `run_command` with a `target` is always a proposal you decide, listed as
+  *AI agent (MCP) → <app>*, whatever Settings → Integrations allows agents to do alone. `get_context` reads another app's context
+  only while that app is proved.
+- **Every accepted command has an answer.** A command the show thread had not run in time is answered once more when it has, or
+  said unconfirmed after 30 s; a command sent again by its id is answered from the record and never runs twice; one that ran late
+  says how late.
+- **Companion**: *Windows* keys light from the windows' state (*A window is…*, *Holding page is up*, `windows_open`,
+  `windows_attention`), a grant or withdraw action with its answer on the log, the *Desk* keys and *Show apps: send a line to
+  another app*; a press that could no longer be answered says so (`unheard`) instead of being forgotten.
+- Not walked on Windows yet: every desk change above compiles and has UI smoke checks that have not been run; WHATS_NEXT.md says
+  what the release did not do. Declined for now: a peer's page in a window, and *Link all* (each app still gets a node key of its
+  own in Settings → Remote).
+
+## 2.21 (with 2.20): playout links, one desk for every app, ready for doors, one report
+
+2.20 and 2.21 come as one release. WHATS_NEXT.md has the upgrade notes, and REMOTE.md every change on the wire.
+
+- **Drive Patterns and PlayMap from the running order (Production).** Settings → Integrations → **Playout links** keeps up to 8
+  links, each to a Patterns desk or a PlayMap node: **Find** lists the ones on the network, and the 2.17 *Patterns video* box is
+  link `patterns` now. The VT countdown follows the clip of the link that feeds it; the VT chip's right-click plays, pauses,
+  stops, restarts, jumps to the last 10 s or seeks it, each entry greyed with the reason it would be refused. **Edit running order
+  → Playout** gives an item up to 4 cues, picked from what each peer lists: its GO goes when the item starts, a PlayMap one
+  optionally *together* at one instant on every linked node's clock, and a standby when the item loads, if you ask for one (on
+  PlayMap it shows its first frame on air; on Patterns it moves the desk's own standby). Right-click a row for *Cue playout now*
+  and *GO playout now*.
+- **Every playout press says what really happened.** A press's answer is the peer's own: applied, refused in its words, or
+  accepted and then its final answer — never "done" on a send. The show log has one row per command and per change of a link's
+  state, and a GO's effect is looked for in the peer's own state ("seen" or "not seen").
+- **PlayMap over TLS.** A link to a PlayMap node uses its encrypted door where the node offers one, pins its certificate, and is
+  never dialled in clear again; a changed certificate stays refused until you compare it on the node's own screen and type 8 hex
+  of it (the node's Show network row, or the status line's right-click).
+- **Only someone who proves it drives another app's air.** OSC and Companion buttons on another PC need that PC's address in
+  Settings → Remote → **May drive other show apps**; with no PIN, so do HTTP and WebSocket clients without a control key. An AI's
+  line for another app is always a proposal you approve.
+- **HTTP triggers can carry a secret** (Settings → Triggers → *Secret*), sent only to this PC or over HTTPS to a certificate you
+  trusted; their answer is read and shown (below).
+- **One desk for every show app.** Stagewatch's approval queue now rates another app's proposal by that app's own list of verbs,
+  read only from a context that proves its app, and refuses a line it would have cut (over 2048 characters), one holding a key or a
+  window's address, or one for an app that is not collecting its approved lines. You can send any app a line it lists yourself:
+  right-click its row in Producer → Show network (or its **…** button) → **Send a line to <app>…**, where the dialog shows the
+  form that takes your line, its risk as you type, and whether the app is collecting; up to six of its verbs are on the menu, such
+  as AGMessage's `notice`. Approve or reject what other apps and their AIs propose in **Copilot**, on the Showcaller page (a high
+  one by a second press) or by `desk approve|reject <id>`; an unticked step is never approved, and Approve is greyed, with the
+  reason, while the app is not collecting. Over the
+  wire, `peer <app> <line>` sends a line with the PIN or a control key, and its receipt is the app's answer.
+- **Ready for doors.** One verdict for the room, once a second, with a reason per node: an app you set up (a playout link's peer,
+  a node key's app) that is gone is red; one only heard that leaves is amber, and amber never blocks. It is on the Show network's
+  header (with **Copy the preflight**), the Showcaller page's chip, `GET /api/preflight`, MCP's `get_preflight`, and the Companion
+  module's `network_ready` with its preset.
+- **One report.** The show report has a **show network** section: what other apps' own journals told Stagewatch, through contexts
+  that prove their app, each line with its node, its own time and how it came; and its AI section lists every decision at the
+  desk. **Network CSV** on the Showcaller page (or `report network`) saves those lines as `network.csv`.
+- **Companion**: *Playout* actions for the clip on air, a GO and a cue on each link, with each press's answer in
+  `$(stagewatch:playout_answer)`; *Ready for doors* variables, feedback and preset.
+- Not walked on Windows yet: every desk change above compiles and has UI smoke checks that have not been run; WHATS_NEXT.md says
+  what the release did not do.
+
+## 2.19: Show Bus 1.3
+
+- **The certificate is replaced once.** iPhones, iPads and Macs refuse a certificate valid for more than 825 days, and
+  Stagewatch's spanned 826. The first start of 2.19 makes a new one, 825 days in all, and keeps it until it nears its
+  end. Presenter PCs and other apps that pinned the old certificate say CERTIFICATE CHANGED once, and browsers and devices
+  that trusted it show a certificate warning: compare the first 8 hex with Settings → Remote, then press **Trust new
+  certificate** on the presenter PC (its row shows them), accept it in the other app, and trust it again on the device
+  (from this Stagewatch's `/tls` page). The status line and the show log say when and why. The old certificate is
+  replaced only once the new one is saved; if something gets in the way, the old one stays and the status line says so.
+  Upgrade off show day.
+- **Other apps find Stagewatch only where they can reach it.** Its hello on the show network now names only the doors other
+  machines can open, and with Remote set to this PC it says none at all: apps on this PC link it at `127.0.0.1` and its port.
+  The first line of Producer → Show network says whether other apps can find it ("Said on the network as Hall A") and, when
+  they can't, why ("Not said — Remote is set to this PC; other apps reach it at 127.0.0.1:9924"). If the hello can't go out
+  for three beats in a row, Stagewatch's own context turns amber, so other apps and their AI know why they can't find it.
+- **A copied install is caught.** Two machines sending one Stagewatch's id (a settings folder copied to a second PC) show amber
+  on the Show network, naming both machines and addresses, and each of the two says "another machine says it is this
+  Stagewatch". Give one of them a new id (WHATS_NEXT.md, the 2.19 upgrade notes, says how). Each app is one row however many
+  addresses it is heard from.
+- **Wrong passes count apart from wrong PINs.** Five wrong viewing codes, window addresses or crew links in a minute lock that
+  device out of those only: the operator's pages still open with the PIN there. Five wrong PINs still lock out the PIN and
+  keys, never the windows and crew pages. A right PIN or key no longer wipes the wrong passes, so a key holder can't keep
+  guessing them.
+- **The room's context stays within its size.** What other apps and the AI read of Stagewatch (`/api/context`, MCP) stays
+  within Show Bus 1.3's sizes, with the panic, air and transport commands listed first. A very busy show leaves the oldest
+  and calmest parts out first, keeps every red and amber to the last, and says what it left out.
+- **Show Bus 1.3** (`docs/SHOWBUS.md`) is final: one contract for Stagewatch, Patterns, PlayMap and AGMessage, with windows
+  for peers, PeerLink (one authenticated link between two apps, tested here against its vectors and a scripted peer, but not
+  yet on the wire) and every number in one table. Nothing changes for operators until the other apps take it up in their own
+  releases.
+- Coming from 2.16 or 2.17? 2.18's changes (next section) come with this upgrade too, and WHATS_NEXT.md has the upgrade
+  notes for each.
+
+## 2.18: show apps aren't screens, and each app has its own key
+
+- **Show apps leave Screens.** Patterns, PlayMap and AGMessage follow the timer too, but they aren't screens. A show app
+  on a node key of its own, or one that names itself as a show app and brings the PIN or a control key, is listed only
+  under Producer → Show network, and **identify, reload, send and disconnect never reach it**, not even with "all". The
+  Screens window says how many follow ("2 show apps follow this Stagewatch too (Producer → Show network); screen commands
+  never reach them"), and naming one in a screen command is refused with the reason.
+- **Until Patterns, PlayMap and AGMessage are updated** to name themselves as show apps (each in its own release), one
+  leaves Screens only with a node key of its own. With a control key or the PIN it is still a browser screen to
+  Stagewatch, and "all" still reaches it. Give each app a node key now (WHATS_NEXT.md, the 2.18 upgrade notes).
+- **Something that only claims to be an app stays in Screens, marked.** A connection that says it is Patterns but proves
+  nothing reads "○ claims to be Patterns 9f8e7d6c — unproven; never in 'all'". "All" never reaches it; select it to
+  identify or disconnect it.
+- **One key, one app.** A node key now speaks for one app: the first that uses it, or the one you choose. Another app
+  using the same key keeps following the timer, but its context and suggestions are refused, and its Show network row
+  says why and offers **Make a key for <app>**: one press makes it a key of its own, shown once, to paste into that app.
+  **Let a key speak for this node…** (right-click a Show network row, or **Let it speak for…** in Settings → Remote → API
+  keys) moves a key you already have onto an app, for example a reinstalled app with a new id. Settings shows what each
+  node key speaks for ("speaks for patterns 9f8e7d6c", "no node yet") and when it was last refused for another. Every
+  change is saved, survives a restart and goes in the show log.
+- **You can see what proves each app.** Each Show network row has a mark beside its light: ✓ its own node key, △ the PIN
+  or a control key (the operator's, not its own), ○ nothing (only claimed, or only heard). The line under it says how it
+  reaches Stagewatch ("follows over /ws · key 'Patterns FOH' · 10.0.0.5" for an app that names itself). Right-click:
+  **Copy node id**, **Make a key for…**, **Let a key speak for this node…**, **Revoke its key…** (the same as Settings →
+  Remote). Problems from a context that proves nothing reach the advice marked "unverified:", one level lower and never
+  as urgent; the copilot and AI agents read the same proof.
+- **An old key can't lock a PC out any more.** An unknown or revoked key, or a request with no PIN, no longer counts as a
+  wrong guess, so an app still polling with an old key no longer locks its whole PC, browsers included, out of the PIN.
+  Five wrong PINs still do, and a key in force never resets that count: only the right PIN or the minute's end does, so
+  five wrong PINs from a browser hold the keyed apps on that PC off for the minute too. Revoking a key, or changing the
+  PIN, reaches apps and pages already connected at once.
+- **The Patterns token never crosses the network.** Stagewatch proves it holds the pairing token instead of sending it,
+  and sends the token itself only to a Patterns on this PC. Nothing a desk says is shown until it pairs (or says it asks
+  for no key). A Patterns on another PC that is older than Show Bus 1.1 now stays amber ("update Patterns") and its VT
+  countdown stops until it is updated; a wrong token on this PC is red.
+- **Diagnostics** count each kind apart: "listening on 9924, 3 browsers, 1 window link, 2 show app links, 1 unproven
+  claim". **Companion**'s screen actions say "empty = all browser screens; show apps and unproven claims are never
+  included".
+- Coming from 2.16? 2.18 also brings 2.17's windows (next section).
+
+## 2.17: windows Stagewatch controls
+
+- **Give a screen its own address.** Screens → Windows → name it (`lobby`) → **New window** → **Copy address**, and open
+  the address on the TV, projector PC, signage player or OBS/vMix browser input. From then on Stagewatch decides what it
+  shows: any of its pages (the clock, a countdown, the agenda, a designed layout, the hologram…), a saved setup, the
+  holding page or black. Select windows and press **Show**; everything else is on the right-click menu, in Companion
+  (*Windows: show a page / holding page / release / identify*), over HTTP, OSC and MCP, and the copilot can propose it.
+- **Never a broken or blank screen.** The next page loads behind the one on screen and swaps in only once it has drawn;
+  a page that won't load stays off the screen and the reason shows in the list. **Cue** loads a page behind the holding
+  page so **Release** puts it up instantly.
+- **A holding page that never fails.** Words ("Back at 2pm"), a holding image or black, drawn by the window itself, so it
+  works with no network. If the link to Stagewatch drops, an audience window goes to its holding page and a crew window
+  dims with NOT CONNECTED (right-click → If the link drops); it comes back by itself.
+- **You see what the room sees.** Each window says back what it shows: ✓ green when it shows what it was sent, △ amber
+  while switching, if a page wouldn't load or if its link dropped, ○ grey until someone opens it. The same lights reach
+  the Show network, other apps and the AI.
+- **Safe addresses.** An address can't be guessed (130 random bits), only views, and can be replaced at once (**New
+  address**); wrong guesses lock a device out like wrong PINs.
 
 ## 2.16: encrypted screens and one approval queue for every app's AI
 
@@ -60,7 +290,8 @@ The 14-day trial has everything. See [LICENSING.md](LICENSING.md).
   the exact message it sent. Patterns' answers show on the status line ("Patterns did it").
 - **Patterns clip end.** When the clip on air ends, the show log notes it, a **Clip ends** trigger fires, and (Settings
   → Integrations → Patterns) a video item can move on to the next by itself.
-- **Clocks.** Stagewatch measures the clock difference with Patterns and warns "CLOCKS APART" over 2 s.
+- **Clocks.** Stagewatch measures the clock difference with Patterns from the pongs that answer its own pings, and warns
+  "CLOCKS APART" when it is over 2 s beyond the measurement's error.
 - **AI sees the whole room.** The copilot, the cloud assistant and AI agents (MCP `get_context`) now read every app's
   context. Everything except the AI's own reasoning works with no internet.
 - **Safer keys.** A new **node** key scope (read + stage messages + its context) for apps like AGMessage; keys work
@@ -354,6 +585,14 @@ authority; nothing to set up but the name.
 When an item starts or ends, the phase changes, overtime starts, a cue is acknowledged, a curfew goes at risk or
 blackout toggles — send OSC, an HTTP request, press a Companion button (`page/row/column`) or run a Stagewatch
 command. Placeholders `{ITEM}` `{TITLE}` `{PHASE}` `{REMAINING}` `{DETAIL}` `{ROOM}`.
+
+An HTTP trigger can carry a secret — a PlayMap or Patterns pairing token, a Stagewatch PIN or key, a bearer token — kept
+encrypted for your Windows user and sent only to this PC or over HTTPS to a certificate you trusted on the desk (the first one is
+pinned and nothing is sent until you compare and trust it; a changed one is refused until you type 8 hex of it). Its address is
+fixed (placeholders in the path and query only), it follows no redirect, and its answer — applied, refused, accepted or
+unconfirmed — is its status and a row in the show log, never the secret. Set it in the rule's **Secret** column. A `?pin=` in an
+address still works, with a warning; Save offers to move it into the rule's secret where it would then be sent. See
+[REMOTE.md](REMOTE.md#http-triggers-that-carry-a-secret-220).
 
 ## Report
 

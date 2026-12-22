@@ -91,8 +91,18 @@ public sealed partial class MainViewModel
     {
         _model = OverrunModel.Learn(_history.Records);
         _signals.EscalateAfter = TimeSpan.FromSeconds(Math.Clamp(Settings.Signals.EscalateSeconds, 5, 600));
+        _settingsNotes = _store.Notes.Select(n => new JournalEntry(DateTime.UtcNow, JournalKind.Note, -1, "Settings: " + n)).ToList();
         OpenJournal(null);
     }
+
+    /// <summary>What loading the settings left out or changed, as show-log rows: in the run's first journal and in a resumed one.</summary>
+    private IReadOnlyList<JournalEntry> _settingsNotes = [];
+
+    /// <summary>What loading the settings left out or changed, for the status line at start; null when nothing was.</summary>
+    public string? SettingsLoadLine
+        => _store.Notes is [var first, ..] notes
+            ? "Settings: " + first + (notes.Count > 1 ? $" (and {notes.Count - 1} more in the show log)" : "")
+            : null;
 
     private void OpenJournal(string? path)
     {
@@ -101,6 +111,10 @@ public sealed partial class MainViewModel
         // Continuing a show after a crash: the report must include everything before it.
         if (path is not null && File.Exists(path)) _journal.Seed(ShowJournal.Load(path));
         _show.Journal = _journal;   // the controller stamps entries with identities
+        // A show resumed after this run read its certificate: what that read said reaches the resumed show's report too, not
+        // only the run's first journal, which the resume leaves.
+        if (path is not null && _certificateNote is { } note) _journal.Add(note);
+        foreach (var said in _settingsNotes) _journal.Add(said);
         _ = old.DisposeAsync();
     }
 
@@ -134,13 +148,7 @@ public sealed partial class MainViewModel
         var slides = BuildSlides(now, t);
         MaybeForecast(now, projection);
         var advice = BuildAdvice(now, projection, t, slides);
-        var ack = "";
-        var ackBy = "";
-        if (_messageSignalId > 0 && _signals.Find(_messageSignalId) is { } ms)
-        {
-            ack = ms.State switch { SignalState.Sent => "sent", SignalState.Seen => "seen", SignalState.Done => "done", _ => "" };
-            ackBy = ms.By;
-        }
+        var messageAck = _signals.MessageAck(_messageSignalId);
         var ambient = new ShowSnapshot
         {
             Blackout = Blackout,
@@ -157,15 +165,15 @@ public sealed partial class MainViewModel
             Watermark = _license.ShowsWatermark ? FeatureGate.WatermarkText : "",
             Holographic = settings.Display.Holographic && FeatureGate.AllowsHolographic(_license.Tier),
             ConfigVersion = _configVersion,
-            MessageSignalId = ack.Length > 0 ? _messageSignalId : 0,
-            MessageAck = ack,
-            MessageAckBy = ackBy,
+            MessageSignalId = messageAck.Id,
+            MessageAck = messageAck.State,
+            MessageAckBy = messageAck.By,
             Signals = _signals.Views(now),
             Slides = slides,
             Speech = _speech is { } sp && sp.Listening && sp.Sample(now) is { } pos
                 ? new SpeechView(pos.Percent, pos.WordsPerMinute, pos.ProjectedRemainingSeconds, true) : null,
             Playout = PickPlayout() is { } vt
-                ? new PlayoutView(vt.Title, (long)Math.Ceiling(vt.RemainingSeconds), (long)Math.Round(vt.DurationSeconds), vt.Running, vt.Source) : null,
+                ? new PlayoutView(vt.Title, (long)Math.Ceiling(vt.RemainingSeconds), (long)Math.Round(vt.DurationSeconds), vt.Running, vt.Source, vt.Link, vt.Node, vt.Level, vt.Proof, vt.Scope) : null,
             NotesVersion = Volatile.Read(ref _notesVersion),
             ChimeSeq = Volatile.Read(ref _chimeSeq),
             Chime = _chimeSpec,
@@ -176,7 +184,12 @@ public sealed partial class MainViewModel
             QaPending = _qa.Pending,
             QaQueued = _qa.Queued,
             QaFit = _qa.FitIn(t.Remaining),
-            Questions = _qa.Views()
+            Questions = _qa.Views(),
+            Desk = Desk.Said,
+            // By the doors' rule, on the hub's clock: a verdict from before a stall not yet published past, or one the once-a-second
+            // judging has not renewed, is carried as stuck, never as it last stood.
+            Network = _context.FrameVerdict(),
+            Windows = _windowViews,
         };
         return FrameBuilder.Build(frame, projection, _forecast, advice, ambient);
     }
@@ -204,14 +217,17 @@ public sealed partial class MainViewModel
 
     private EquatableArray<Advice> BuildAdvice(DateTime now, ScheduleProjection p, TimerTick t, SlideView? slides)
     {
-        if (!Settings.Integrations.Assistant || !FeatureGate.AllowsAssistant(_license.Tier)) return EquatableArray<Advice>.Empty;
+        // The planner's own facts come first and need no assistant, as a refusal needs none: each running-order cue of the next item
+        // that would be skipped (at most four), so nothing below can push them out.
+        var list = new List<Advice>(CueAdvice());
+        if (!Settings.Integrations.Assistant || !FeatureGate.AllowsAssistant(_license.Tier)) return list.Take(8).ToEquatableArray();
         GhostResult? ghost = slides is { Pace: not PaceState.Unknown } s ? new GhostResult(s.GhostDeltaSeconds, s.ProjectedSeconds, s.Pace) : null;
         ScriptPosition? script = _speech is { Listening: true } sp ? sp.Position : null;
         var input = new AdvisorInput(Settings.Rundown.Items, p, _show.RundownActive ? _show.CurrentItem : -1, _engine.IsCounting,
             t.Remaining, _forecast, ghost, script, _signals.All, _qa.Queued, _qa.FitIn(t.Remaining), now, ShowClock,
             Settings.Display.Use12HourClock);
-        var list = new List<Advice>(_ruleAdvisor.Advise(input));
-        list.AddRange(PeerAdvice(now));
+        list.AddRange(_ruleAdvisor.Advise(input));
+        list.AddRange(PeerAdvice());
         if (_cloud is { } cloud)
         {
             list.AddRange(cloud.Latest);
@@ -223,7 +239,7 @@ public sealed partial class MainViewModel
     /// <summary>Compact JSON the cloud assistant sees (titles, plan, expected/actual, curfews, live remaining).</summary>
     private string DescribeShowForAssistant(ScheduleProjection p, DateTime now)
         => AiContext.Assistant(Settings.Rundown.Items, p, ShowClock, now, _show.RundownActive ? _show.CurrentItem : -1,
-            _lastTick.Remaining, _show.PendingDelay, _qa.Queued, PeerFacts(now));
+            _lastTick.Remaining, _show.PendingDelay, _qa.Queued, PeerFacts());
 
     private void MaybeForecast(DateTime now, ScheduleProjection p)
     {
@@ -435,6 +451,9 @@ public sealed partial class MainViewModel
                     FireTrigger(TriggerEvent.Ack, s.Target, s.Text);
                     StatusLine = $"✓ {s.Target} {(s.State == SignalState.Done ? "confirmed" : "saw")} \"{(s.Text.Length > 0 ? s.Text : s.Kind.ToString())}\"" + (s.By.Length > 0 ? $" ({s.By})" : "");
                 }
+                // An acknowledgement that changes nothing (no such cue, or one already answered or cleared) is refused in the
+                // sender's receipt, never applied; the desk's status line stays the operator's.
+                else ReceiptRefused(SignalBoard.GoneWords);
                 break;
             }
             case ShowCommandKind.SignalClear:
@@ -486,7 +505,8 @@ public sealed partial class MainViewModel
                 break;
             case ShowCommandKind.Report:
             {
-                var format = c.Text == "csv" || !FeatureGate.AllowsFullReport(_license.Tier) ? "csv" : "html";
+                // The show network's lines are a file of their own; the report is the page where the licence has it, else its CSV.
+                var format = c.Text == ShowReports.Network ? ShowReports.Network : c.Text == "csv" || !FeatureGate.AllowsFullReport(_license.Tier) ? "csv" : "html";
                 if (!Gate(ReportAllowed(format), "The show report", FeatureTier.Pro)) break;
                 if (WriteReport(format, open: false) is { } path) StatusLine = $"Report saved: {path}";
                 else Refuse("Report: nothing to report yet");
@@ -660,7 +680,7 @@ public sealed partial class MainViewModel
     /// <summary>IShowControl: the MCP endpoint answers only when enabled and licensed (Production).</summary>
     public bool McpAllowed => Settings.Integrations.Mcp && FeatureGate.AllowsMcp(_license.Tier);
 
-    public string ReportText(string format) => ShowReports.Render(BuildReport(), format, ShowClock);
+    public string ReportText(string format) => ShowReports.Text(format, _journal.Entries, ShowClock, BuildReport);
 
     /// <summary>IShowControl: the report for remotes (web / MCP threads). Built on the owner thread, never racing the journal.</summary>
     public string? Report(string format)
@@ -693,7 +713,7 @@ public sealed partial class MainViewModel
         if (!Gate(ReportAllowed("csv"), "The CSV report", FeatureTier.Pro)) return;
         if (WriteReport("csv", open: true) is { } p) StatusLine = "Report: " + p;
     }
-    [RelayCommand] private void ApplyAdvice(Advice a) { if (a.Command is { } cmd) { RecordUi(cmd); RunCommandLine(cmd); } }
+    [RelayCommand] private void ApplyAdvice(Advice a) { if (a.Command is { } cmd) { RecordUi(cmd); RunCommandLine(cmd, DeskOrigin.Advisor); } }
     [RelayCommand] private void DepartmentStandby(string dept) { RecordUi($"signal standby {Q(dept)}"); ExecuteNow(ShowCommand.Signal(SignalKind.Standby, dept, "", ackRequired: true)); }
     [RelayCommand] private void DepartmentGo(string dept) { RecordUi($"signal go {Q(dept)}"); ExecuteNow(ShowCommand.Signal(SignalKind.Go, dept, "", ackRequired: true)); }
     [RelayCommand] private void AllGo() { RecordUi("signal go all"); ExecuteNow(new ShowCommand(ShowCommandKind.SignalGoAll)); }
@@ -747,12 +767,14 @@ public sealed partial class MainViewModel
 
     partial void OnAckRequestedChanged(bool value) => _store.Update(s => s.Signals.AckByDefault = value);
 
-    /// <summary>Run a command line from a trigger, the assistant or the UI through the one grammar.</summary>
-    public void RunCommandLine(string line)
+    /// <summary>
+    /// Run a command line from a trigger, the assistant or the UI through the one grammar. <paramref name="by"/> names who is behind
+    /// it for the two lines that act with a person's authority (peer, desk); a line nobody is named for sends and decides nothing.
+    /// </summary>
+    public void RunCommandLine(string line, DeskOrigin? by = null)
     {
-        var tokens = CloudAdvisor.Tokenize(line);
-        if (tokens.Count == 0) return;
-        if (ShowCommandParser.TryParse(tokens[0], tokens.Skip(1).ToList(), out var cmd, out var error)) Execute(cmd);
+        if (ShowCommandParser.Tokens(line).Count == 0) return;
+        if (ShowCommandParser.TryParseLine(line, out var cmd, out var error)) Execute(cmd with { By = by });
         else Refuse("Command rejected: " + error);
     }
 }

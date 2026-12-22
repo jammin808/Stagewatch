@@ -157,6 +157,24 @@ public sealed record ShowSnapshot
     public int QaQueued { get; init; }
     public int QaFit { get; init; }
     public EquatableArray<QuestionView> Questions { get; init; } = EquatableArray<QuestionView>.Empty;
+
+    // ---------------------------------------------------------------- the approval desk (operator frames)
+
+    /// <summary>The shared approval desk (Show Bus §11) as the operator's readers show it: what waits, the next proposal, the apps a line could go to.</summary>
+    public DeskSummary Desk { get; init; } = DeskSummary.Empty;
+
+    // ---------------------------------------------------------------- the room's verdict (operator frames)
+
+    /// <summary>
+    /// 'Ready for doors' as the host last judged it (its preflight: ready while no row is red), or null from a host that keeps no
+    /// preflight. The rows and their reasons are <c>GET /api/preflight</c>'s; a frame carries the verdict alone.
+    /// </summary>
+    public NetworkVerdict? Network { get; init; }
+
+    // ---------------------------------------------------------------- the controlled windows (operator frames)
+
+    /// <summary>The controlled windows as the operator reads them (<see cref="WindowView"/>), in the windows' order; written last, in operator frames only and only while there is one.</summary>
+    public EquatableArray<WindowView> Windows { get; init; } = EquatableArray<WindowView>.Empty;
 }
 
 /// <summary>Where the presenter is in their deck (PowerPoint), plus the rehearsal ghost.</summary>
@@ -165,8 +183,13 @@ public readonly record struct SlideView(int Slide, int Count, string NextTitle, 
 /// <summary>Live speech-to-script tracking (operator-facing).</summary>
 public readonly record struct SpeechView(double Percent, double WordsPerMinute, long? ProjectedRemainingSeconds, bool Listening);
 
-/// <summary>A video playing out of vMix (or another playout source).</summary>
-public readonly record struct PlayoutView(string Title, long RemainingSeconds, long DurationSeconds, bool Running, string Source);
+/// <summary>
+/// A video playing out of vMix or a playout link's peer: <see cref="Source"/> is the app it plays on ("vMix", "Patterns", "PlayMap"),
+/// <see cref="Link"/> the playout link that feeds it ("" for vMix) and <see cref="Node"/> that peer's Show Bus id ("" while not known),
+/// so a peer that reads Stagewatch's playout row can tell its own clip.
+/// </summary>
+public readonly record struct PlayoutView(string Title, long RemainingSeconds, long DurationSeconds, bool Running, string Source, string Link = "", string Node = "",
+    int Level = 0, string Proof = "", string Scope = "");
 
 /// <summary>
 /// One running-order line for producer views. Times are pre-formatted in the show's time zone. StartIn / EndIn are
@@ -190,6 +213,15 @@ public readonly record struct RoomView(
     long? OffsetSeconds, string HardOut, long? HardOutMarginSeconds, int OpenSignals, bool Stale, bool Self);
 
 /// <summary>
+/// A controlled window as the operator's frame carries it (Show Bus 12.10, the detail frame's <c>windows</c>): its name, its light (the
+/// context item's, worst over its viewers), whether it shows what it was sent (<see cref="InStep"/>: green), whether it holds, what it is
+/// given (a page, <c>holding</c> or <c>black</c>), whom it is granted to (<see cref="Granted"/>: the apps' names alone, as they were granted
+/// under, joined by ", " — where each grant stands is the context item's words and the Screens window's, not this field's), and what its
+/// holders claim. Never a token or a path to one.
+/// </summary>
+public readonly record struct WindowView(string Name, string Light, bool InStep, bool Hold, string Showing, string Granted, string On);
+
+/// <summary>
 /// Latest-wins snapshot mailbox. Publish is called on the owner thread; subscribers must
 /// return quickly (signal a worker, never block). A throwing subscriber is isolated — it
 /// can't take down the timer or starve the others.
@@ -209,9 +241,49 @@ public sealed class SnapshotHub
     /// <summary>
     /// The producer (the show thread) says it is still turning over, whether or not anything changed. A paused or
     /// idle show publishes nothing for minutes, so frames alone can't tell "quiet" from "frozen"; this can.
-    /// The first call switches the check on.
+    /// The first call switches the check on. A call that ends a stall (the hub said stuck until it) leaves the hub
+    /// <see cref="Resuming"/> until the producer's next <see cref="Publish"/>: the latest frame is still the one from before the stall.
+    /// Returns whether this call ended a stall: the hub's one verdict of it, for anything that marks its own resuming by the same edge.
     /// </summary>
-    public void MarkAlive() => Volatile.Write(ref _aliveAt, _clockMs());
+    public bool MarkAlive()
+    {
+        var now = _clockMs();
+        var at = Volatile.Read(ref _aliveAt);
+        var ended = at != long.MinValue && now - at > (long)StuckAfter.TotalMilliseconds;
+        if (ended)
+        {
+            Volatile.Write(ref _stallEndedAt, now);   // before resuming: a frame built while resuming reads the end of this stall
+            Volatile.Write(ref _resuming, true);      // before alive: a reader that sees it alive sees it resuming
+        }
+        Volatile.Write(ref _aliveAt, now);
+        return ended;
+    }
+
+    private bool _resuming;
+    private long _stallEndedAt = long.MinValue;
+
+    /// <summary>
+    /// Whether something the producer made at <paramref name="atMs"/> on the hub's clock (<see cref="NowMs"/>) is from before a stall a
+    /// frame built now has not yet published past: the producer is stuck (nothing it made is current until it turns over), or it is
+    /// <see cref="Resuming"/> and <paramref name="atMs"/> is before the alive mark that ended the stall. Read on the producer's thread as
+    /// it builds a frame, so no frame published at the turn that ends a stall carries a product of the time before it as current.
+    /// </summary>
+    public bool MadeBeforeStall(long atMs) => ProducerStuck || (Resuming && atMs < Volatile.Read(ref _stallEndedAt));
+
+    /// <summary>
+    /// The producer has turned over since a stall and has not published since: <see cref="Latest"/> is the frame from before the stall,
+    /// its time wrong by the whole stall. The next <see cref="Publish"/> ends it, an unchanged frame's too (that frame is current again).
+    /// </summary>
+    public bool Resuming => Volatile.Read(ref _resuming);
+
+    /// <summary>
+    /// Whether <see cref="Latest"/> may not be served as current: the producer is stuck, or it is <see cref="Resuming"/>. What a door
+    /// that pushes frames (the /ws stuck beat, Companion's STUCK pong) reads at each send.
+    /// </summary>
+    public bool FrameStale => ProducerStuck || Resuming;
+
+    /// <summary>The hub's clock now, in its own milliseconds: what the producer's liveness is read on, for anything aged by the same rule.</summary>
+    public long NowMs => _clockMs();
 
     /// <summary>After this long without a sign of life the producer counts as stuck: screens say so instead of showing the last frame.</summary>
     public static readonly TimeSpan StuckAfter = TimeSpan.FromSeconds(3);
@@ -272,9 +344,10 @@ public sealed class SnapshotHub
     public bool Publish(ShowSnapshot snapshot)
     {
         var latest = Volatile.Read(ref _latest);
-        if (snapshot.Equals(latest)) return false;
+        if (snapshot.Equals(latest)) { Volatile.Write(ref _resuming, false); return false; }
         snapshot = snapshot with { Seq = new FrameSeq(latest.Seq.Value + 1) };   // one owner thread publishes: no race on the count
         Volatile.Write(ref _latest, snapshot);
+        Volatile.Write(ref _resuming, false);   // after the frame: a reader that sees it resumed sees the new frame
         foreach (var m in Volatile.Read(ref _mailboxes))
         {
             Volatile.Write(ref m.Pending, snapshot);
@@ -352,7 +425,7 @@ public enum ShowCommandKind
     Rehearse,
     /// <summary>Number = 1 / 0 / -1: speech-to-script tracking.</summary>
     Listen,
-    /// <summary>Text = "html" | "csv": write the show report.</summary>
+    /// <summary>Text = "html" | "csv": write the show report; "network": write the show network's lines (network.csv).</summary>
     Report,
     /// <summary>Text = a show-caller note for the journal.</summary>
     Note,
@@ -386,7 +459,34 @@ public enum ShowCommandKind
     /// <summary>The clip on air in Patterns: Text "end" (Number = seconds before its end) or "restart".</summary>
     Patterns,
     /// <summary>GO every department standing by, at once ("signal go all").</summary>
-    SignalGoAll
+    SignalGoAll,
+    /// <summary>Controlled browser windows (their own addresses). Text = action \u0001 who \u0001 argument.</summary>
+    Window,
+    /// <summary>
+    /// A playout link's clip or cues (<see cref="PlayoutArgs"/>). Text = link \u0001 action \u0001 list \u0001 item \u0001 "together"
+    /// or ""; Number = the seconds of end (before the clip's end) and seek (into it).
+    /// </summary>
+    Playout,
+    /// <summary>
+    /// A person trusts a playout link's certificate (<see cref="PlayoutTrustArgs"/>): Text = link \u0001 hex. A line of it is refused at
+    /// every door and by every executor; only the desk's own entry beside the fingerprint trusts one (Show Bus 13.8.2–3).
+    /// </summary>
+    PlayoutTrust,
+    /// <summary>
+    /// A person sends one line to another show app (<see cref="PeerArgs"/>, Show Bus §11): Text = app \u0001 line, the line whole
+    /// and unaltered. Taken only from a person (<see cref="ShowCommand.By"/>), never from an agent, the copilot or a proposal.
+    /// </summary>
+    Peer,
+    /// <summary>
+    /// A person approves or rejects a proposal on this desk (<see cref="DeskArgs"/>): Text = action \u0001 id \u0001 why; Flag = the
+    /// word <c>high</c> came with an approval. Taken only from a person, and never from a trigger.
+    /// </summary>
+    Desk,
+    /// <summary>
+    /// A person lowers the floor a playout link's proof recorded (Show Bus 13.9.3): Text = link. Like <see cref="PlayoutTrust"/>, a line
+    /// of it is refused at every door and by every executor; only the desk's own entry beside the refusing link lowers one.
+    /// </summary>
+    PlayoutFloor
 }
 
 /// <summary>
@@ -409,6 +509,13 @@ public readonly record struct ShowCommand(
     /// the older packed form for compatibility, but nothing should split it by hand.
     /// </summary>
     public ShowArgs? Args { get; init; }
+
+    /// <summary>
+    /// Who sent a line that acts with a person's authority (<see cref="ShowCommandKind.Peer"/>, <see cref="ShowCommandKind.Desk"/>),
+    /// as the door that took it judged them; null on a command whose door said nothing, which sends no line and decides no proposal.
+    /// No parser sets it: a line cannot name its own sender.
+    /// </summary>
+    public DeskOrigin? By { get; init; }
 
     /// <summary>This command's typed arguments (parsed from the packed text if it was built without them).</summary>
     public T Get<T>() where T : ShowArgs
@@ -447,6 +554,11 @@ public abstract record ShowArgs
             ShowCommandKind.DeptNote => new DeptNoteArgs(At(0).Trim(), At(1)),
             ShowCommandKind.Ltc => new LtcArgs(At(0), At(1)),
             ShowCommandKind.Ack => new AckArgs(bar[0], bar.Length > 1 && bar[1].Length > 0 ? bar[1] : "seen"),
+            ShowCommandKind.Window => new WindowArgs(At(0), At(1), At(2)),
+            ShowCommandKind.Playout => new PlayoutArgs(At(0), At(1), At(2), At(3), At(4) == "together"),
+            ShowCommandKind.PlayoutTrust => new PlayoutTrustArgs(At(0), At(1)),
+            ShowCommandKind.Peer => new PeerArgs(At(0), At(1)),
+            ShowCommandKind.Desk => new DeskArgs(At(0), At(1), c.Flag, At(2)),
             _ => null,
         };
     }
@@ -454,6 +566,13 @@ public abstract record ShowArgs
 
 /// <summary>A cue to a target (a department, "speaker", "backstage") with its words.</summary>
 public sealed record SignalArgs(string Target, string Text) : ShowArgs;
+/// <summary>A person's line to another show app: the word that names the app (its id, its name, or its kind) and the line, whole.</summary>
+public sealed record PeerArgs(string App, string Line) : ShowArgs;
+/// <summary>
+/// A person's decision on a proposal: <c>approve</c> or <c>reject</c>; the proposal's id (whole, or p&lt;n&gt; of this run) or
+/// <c>next</c>; whether the word <c>high</c> came with an approval; and, with a rejection, why.
+/// </summary>
+public sealed record DeskArgs(string Action, string Id, bool High, string Why) : ShowArgs;
 /// <summary>An audience question and who asked.</summary>
 public sealed record QuestionArgs(string Text, string Name) : ShowArgs;
 /// <summary>A screen action ("go", "identify", "name", "save", "reload", "disconnect"), its argument, and which screens.</summary>
@@ -501,6 +620,24 @@ public interface IShowAccess
 
     /// <summary>The code browser screens need to view the show, or null/empty when screens are open.</summary>
     string? ViewCode => null;
+
+    /// <summary>
+    /// Which node each node key speaks for (Show Bus §11). A surface that keeps none still gets bindings of its own, one
+    /// per surface and first-bind-wins, so no surface lets one key speak for two nodes.
+    /// </summary>
+    NodeBindings Nodes => NodeBindings.For(this);
+
+    /// <summary>
+    /// Which keys were seen arriving in clear from another machine (Show Bus 13.6.9), marked by the server that read them. A surface
+    /// that keeps none still gets a table of its own, so a key it saw in clear is marked for that surface's life.
+    /// </summary>
+    KeySightings Sightings => KeySightings.For(this);
+
+    /// <summary>
+    /// The addresses whose <c>playout</c> and <c>patterns</c> lines run without a credential (<see cref="PlayoutGate"/>), an immutable
+    /// copy. None unless the host lists some, so a surface that keeps no list takes those lines only from this PC or a credential.
+    /// </summary>
+    IReadOnlyList<System.Net.IPAddress> PlayoutFrom => Array.Empty<System.Net.IPAddress>();
 }
 
 /// <summary>Crew pages: crew links and each department's notes. Thread-safe.</summary>
@@ -555,6 +692,15 @@ public interface IShowScreens
 
     /// <summary>A chime library sound as WAV (for screens that play sound), or null.</summary>
     byte[]? SoundData(string id) => null;
+
+    /// <summary>The controlled windows: an immutable copy, swapped whole on every change.</summary>
+    IReadOnlyList<ScreenWindow> Windows => Array.Empty<ScreenWindow>();
+
+    /// <summary>
+    /// The show app a <c>window grant</c> names, by its Show Bus id or a name no other app has, as this Stagewatch hears the show network
+    /// (<see cref="ScreenWindows.FindApp"/>); or why none. By default it hears no show apps, so every grant is refused.
+    /// </summary>
+    AppLookup FindApp(string idOrName) => AppLookup.Missing(ScreenWindows.NoApp(idOrName.Trim(), []));
 }
 
 /// <summary>
@@ -565,31 +711,77 @@ public interface IShowContext
     /// <summary>This node's context (the §6 JSON), or null when there isn't one.</summary>
     string? ContextJson() => null;
 
-    /// <summary>A peer posted its context. Null = taken, else why not.</summary>
-    string? AcceptPeerContext(string json, string address) => "not supported";
+    /// <summary>This node's own Show Bus id (its hello's), or null when it has none: no node link may name it.</summary>
+    string? OwnNodeId => null;
 
-    /// <summary>As <see cref="AcceptPeerContext(string, string)"/>, from a node key (bound to the node it speaks for).</summary>
-    string? AcceptPeerContext(string json, string address, string? nodeKeyId) => AcceptPeerContext(json, address);
+    /// <summary>
+    /// This process's hello <c>inst</c> (Show Bus §2), new at every start, which a PeerLink verdict names (13.6.6); null when the node
+    /// says none, and the acceptor then names one of its own for its run.
+    /// </summary>
+    string? OwnInst => null;
+
+    /// <summary>
+    /// A peer posted its context with <paramref name="credential"/>, what the request proved (Show Bus §11). Status 200
+    /// with the proof the context is held with; 400 when it isn't a context this node can hold; 403 when the credential
+    /// may not speak for its node. A refusal stores nothing.
+    /// </summary>
+    (int Status, string? Error, NodeProof Proof) AcceptPeerContext(string json, string address, NodeCredential credential)
+        => (400, "not supported", NodeProof.None);
+
+    /// <summary>
+    /// Another show app's context (§6 JSON) as this node holds it, for an AI to read, named by the app's id, a name only it has or its
+    /// kind word — only while it proves that app now (posted under the key bound to its id, or read over this node's own link); else
+    /// null with why. An unverified context never reaches an AI.
+    /// </summary>
+    (string? Json, string? Error) PeerContextJson(string app) => (null, NoPeerContexts);
+
+    /// <summary>What an AI hears where this node holds no other app's context.</summary>
+    const string NoPeerContexts = "this Stagewatch holds no other show app's context here";
 }
 
 /// <summary>
 /// The shared approval queue (Show Bus §11): this node is the desk. Thread-safe. Each returns an HTTP status and a JSON
-/// body. <c>nodeKeyId</c> is the node key that made the request (null for the PIN or another kind of key).
+/// body. <c>credential</c> is what the request proved: a node key (by its id), the operator (a control key, or the PIN
+/// this node asks for), or nothing (a read or MCP key, or no credential on an open node).
 /// </summary>
 public interface IShowApprovals
 {
-    (int Status, string Json) SubmitProposal(string body, string? nodeKeyId) => (404, "{\"ok\":false,\"error\":\"no approval desk here\"}");
+    (int Status, string Json) SubmitProposal(string body, NodeCredential credential) => (404, "{\"ok\":false,\"error\":\"no approval desk here\"}");
     (int Status, string Json) GetProposal(string id) => (404, "{\"ok\":false,\"error\":\"no such proposal\"}");
     (int Status, string Json) ProposalsFrom(string nodeId) => (200, "{\"proposals\":[]}");
-    (int Status, string Json) CollectApproved(string targetId, string? nodeKeyId) => (200, "{\"proposals\":[]}");
-    (int Status, string Json) ProposalResult(string id, string body, string? nodeKeyId) => (404, "{\"ok\":false,\"error\":\"no such proposal\"}");
+    (int Status, string Json) CollectApproved(string targetId, NodeCredential credential) => (200, "{\"proposals\":[]}");
+    (int Status, string Json) ProposalResult(string id, string body, NodeCredential credential) => (404, "{\"ok\":false,\"error\":\"no such proposal\"}");
+
+    /// <summary>
+    /// An AI agent (MCP) proposes one line to another show app, in that app's own grammar: always a pending proposal on this desk from
+    /// the agent (<see cref="ProposalDesk.Agent"/>) that a person decides, however agents are let act here — never sent or run from the
+    /// agent's call. <see cref="AgentReply.Queued"/> says whether it was queued; refused, nothing is queued.
+    /// </summary>
+    AgentReply ProposeToApp(string app, string line, string reason) => AgentReply.Refused(NoDesk);
+
+    /// <summary>What an agent hears where this node keeps no shared approval queue.</summary>
+    const string NoDesk = "Refused: no approval desk here — a line for another app waits for a person at a Stagewatch desk.";
 }
 
 /// <summary>The planned-vs-actual show report. Thread-safe.</summary>
 public interface IShowReports
 {
-    /// <summary>The report ("html" | "csv"), or null when there's nothing to report.</summary>
+    /// <summary>The report ("html" | "csv" | "network", the show network's lines as CSV), or null when there's nothing to report.</summary>
     string? Report(string format) => null;
+}
+
+/// <summary>
+/// What an agent hears about a line it proposed: <see cref="Queued"/> when it waits for a person, else refused, in
+/// <see cref="Text"/>'s words. The flag is the fact: an agent's tool result reports a refusal as an error, so nothing that was
+/// not queued reads as queued.
+/// </summary>
+public readonly record struct AgentReply(string Text, bool Queued)
+{
+    /// <summary>The line waits for the operator's approval.</summary>
+    public static AgentReply Waiting(string text) => new(text, true);
+
+    /// <summary>The line was not queued, and runs nowhere.</summary>
+    public static AgentReply Refused(string text) => new(text, false);
 }
 
 /// <summary>AI agents (MCP): their commands can wait for the operator's approval. Thread-safe.</summary>
@@ -597,9 +789,14 @@ public interface IShowAgents
 {
     /// <summary>
     /// An agent wants to run a command. Returns what to tell the agent when it was queued for the operator's
-    /// approval (or refused), or null when agents may act directly.
+    /// approval or refused (<see cref="AgentReply.Queued"/> says which), or null when agents may act directly. With
+    /// <paramref name="mustPropose"/> (a line that drives another node's air, <see cref="PlayoutGate.Drives"/>) it is never null:
+    /// the line waits for a person even when agents act directly, and a surface with nobody to approve it refuses it.
     /// </summary>
-    string? ProposeFromAgent(string commandLine, string reason) => null;
+    AgentReply? ProposeFromAgent(string commandLine, string reason, bool mustPropose) => mustPropose ? AgentReply.Refused(NobodyApproves) : null;
+
+    /// <summary>What an agent hears when its line needs a person and this surface has no approvals.</summary>
+    const string NobodyApproves = "Refused: a line that drives another app's air waits for a person's approval, and nobody approves here.";
 
     /// <summary>A proposal's fate as JSON (state, and each step's command and result), or null when there's no such proposal.</summary>
     string? ProposalJson(int id) => null;
@@ -626,6 +823,24 @@ public interface IShowControl : IShowCommands, IShowAccess, IShowCrew, IShowScre
 {
     /// <summary>A full surface has the remote config, so its departments come from there unless the host says otherwise.</summary>
     IReadOnlyList<string> IShowCrew.CrewDepartments => GetRemoteConfig().Departments ?? Array.Empty<string>();
+
+    /// <summary>
+    /// The one rule every door a reader asks (<c>GET /api/state</c>, MCP's <c>get_state</c> and <c>get_running_order</c>, the preflight's
+    /// stuck answer, the context) serves by, read at serve time on any thread: while it holds no time from the show thread is served as
+    /// current. A host that serves its context through <c>ServedContext</c> answers by that (its frame stale, its context resuming after
+    /// a stall or older than the preflight's bound); a host that keeps none answers by its hub's own word.
+    /// </summary>
+    bool ServedStuck => Snapshots.FrameStale;
+
+    /// <summary>
+    /// The room's preflight as every door a reader asks serves it (<c>GET /api/preflight</c>, MCP's <c>get_preflight</c>), read at serve
+    /// time on any thread; null when the host keeps none. Never the verdict as it was built once it may not stand: the stuck answer
+    /// (<see cref="PreflightWire.Served"/>, dated <paramref name="wallMs"/>, the wall time a reader sees) while <see cref="ServedStuck"/>
+    /// holds or the judging is older than <see cref="PreflightWire.MaxAge"/> on the host's hub clock, beside its context's build — never
+    /// on the wall clock. It is never an item of <see cref="IShowContext.ContextJson"/>: this node's own light stays one hop. A host serves
+    /// one only by this member (<c>ServedContext.Preflight</c>), so no door can serve a preflight it has not aged on that clock.
+    /// </summary>
+    string? ServedPreflight(long wallMs) => null;
 }
 
 public sealed record RemoteConfig(
@@ -640,7 +855,17 @@ public sealed record RemoteConfig(
     string? Tier = null,
     IReadOnlyList<string>? Features = null,
     /// <summary>The holding-image library (id, name), for remotes' buttons.</summary>
-    IReadOnlyList<(string Id, string Name)>? Holding = null);
+    IReadOnlyList<(string Id, string Name)>? Holding = null,
+    /// <summary>
+    /// The playout links a remote may name in <c>playout &lt;link&gt; …</c> (name, the peer's kind once set or heard, "" while not known,
+    /// and its label), empty without the licence that runs them; null for a host that runs none.
+    /// </summary>
+    IReadOnlyList<(string Name, string Kind, string Label)>? PlayoutLinks = null,
+    /// <summary>
+    /// The show apps this Stagewatch's desk could send a line to (<c>peer &lt;app&gt; …</c>: node id, name, kind), as its show network
+    /// lists them now; null for a host that keeps no desk.
+    /// </summary>
+    IReadOnlyList<(string Id, string Name, string Kind)>? Peers = null);
 
 /// <summary>
 /// The one command grammar. Verbs and arguments are plain strings so every transport
@@ -663,11 +888,106 @@ public static class ShowCommandParser
         "aux <1-3> start|pause|toggle|reset|stage|unstage|up|down | aux <n> set <time> | aux <n> nudge <secs> | aux <n> name <text> | " +
         "deptnote <item> <department> [text] | roll [on|off|toggle] | rundown <name> | undo | redo | endofshow <HH:MM|clear> | loop <off|n|forever> | " +
         "screen reload [screen] | screen disconnect [screen] | patterns end [seconds] | patterns restart | patterns play | patterns pause | patterns stop | patterns seek <m:ss> | " +
+        "playout [link] end [seconds] | playout [link] restart|play|pause|stop | playout [link] seek <m:ss> | " +
+        "playout [link] cue <playlist> <item> | playout [link] cue <cue> | playout [link] go <playlist> [item] [together] | playout [link] go <cue> | " +
+        "playout <link> trust <8+ hex of its certificate> (typed on the desk only, beside the fingerprint) | " +
+        "playout <link> floor lower (on the desk only, beside the link that refuses: it asks for LINK again) | " +
         "screen identify [screen] | screen go <preset|/page> [screen] | screen name <id> <name> | screen save <preset> <screen> | " +
+        "window new <name> [page] | window show <window|all> <page|setup|holding|black> | window cue <window|all> <page> | " +
+        "window hold <window|all> [toggle|text <words>|image <n|name|off>] | window release <window|all> | window identify|reload <window|all> | " +
+        "window loss <window|all> <hold|warn> | window fade <window|all> <ms> | window rename <window> <name> | window revoke <window|all> | window delete <window> | " +
+        "window grant <window> <app> | window withdraw <window|all> [app] | " +
         "signal <message|standby|go|call|nudge> <target> [text] [noack] | signal clear <target|id> | signal resend <id> | " +
         "ack <id> [seen|done] [name] | trim <item> <±seconds> | delay <seconds|mm:ss|clear> | catchup | preview [on|off] | " +
         "ladder <id|default> | format <standard|calm|progress> | question <text> [name] | " +
-        "q <id|next|clear> [approve|star|live|answered|dismiss] | rehearse [on|off] | listen [on|off] | report [html|csv] | note <text>";
+        "q <id|next|clear> [approve|star|live|answered|dismiss] | rehearse [on|off] | listen [on|off] | report [html|csv|network] | note <text>";
+
+    /// <summary>
+    /// The grammar as a person reads it: <see cref="Help"/>, which every AI is handed, and the two verbs only a person sends —
+    /// a line to another show app, and a decision on a proposal. No model is handed these words.
+    /// </summary>
+    public const string PersonHelp = Help +
+        " | peer <app> <line> (one line another show app lists, quoted as one argument) | " +
+        "desk approve <id> [high] | desk approve next | desk reject <id|next> [why]";
+
+    /// <summary>Why a <c>peer</c> that is not an app and one line is refused.</summary>
+    public const string PeerTakes = "peer takes an app and one line — quote the line as one argument";
+
+    /// <summary>
+    /// Why a typed <c>peer</c> line whose own line holds quote marks is refused: a typed line's quote marks are dropped as it is split
+    /// into words, so that line would reach its app altered.
+    /// </summary>
+    public const string PeerQuotes = "a line with quote marks of its own is not typed after peer — it would reach its app altered; send it from the Send a line dialog or by POST /api/peer";
+
+    /// <summary>The most characters of a rejection's reason a <c>desk reject</c> carries.</summary>
+    public const int DeskWhyChars = 400;
+
+    /// <summary>
+    /// A typed line as its verb and arguments: words split on white space, a "quoted phrase" one word with its quote marks left off.
+    /// How every door that takes a whole line reads it (an agent's, the advisor's, a trigger's, a proposal aimed at this desk).
+    /// </summary>
+    public static List<string> Tokens(string line)
+    {
+        var result = new List<string>();
+        var word = new System.Text.StringBuilder();
+        var quoted = false;
+        foreach (var ch in line)
+        {
+            if (ch == '"') { quoted = !quoted; continue; }
+            if (!quoted && char.IsWhiteSpace(ch))
+            {
+                if (word.Length > 0) { result.Add(word.ToString()); word.Clear(); }
+                continue;
+            }
+            word.Append(ch);
+        }
+        if (word.Length > 0) result.Add(word.ToString());
+        return result;
+    }
+
+    /// <summary>A whole line (<see cref="Tokens"/>) as a command; an empty line is none.</summary>
+    public static bool TryParseLine(string line, out ShowCommand cmd, out string error)
+    {
+        var tokens = Tokens(line);
+        cmd = default;
+        if (tokens.Count == 0)
+        {
+            error = "an empty line";
+            return false;
+        }
+        // The quote marks of a typed line are dropped as it is split, so a peer line that holds quote marks of its own is refused
+        // here, never sent on altered.
+        if (tokens[0].Trim().Equals("peer", StringComparison.OrdinalIgnoreCase) && QuotesInsideWords(line))
+        {
+            error = PeerQuotes;
+            return false;
+        }
+        return TryParse(tokens[0], tokens.Skip(1).ToList(), out cmd, out error);
+    }
+
+    /// <summary>
+    /// Whether a typed line holds a quote mark that does not open a word or close one: inside a word, after a backslash's
+    /// closing mark, or never closed. <see cref="Tokens"/> drops every mark, so such a line's words are not the ones typed.
+    /// </summary>
+    public static bool QuotesInsideWords(string line)
+    {
+        var quoted = false;
+        for (var i = 0; i < line.Length; i++)
+        {
+            if (line[i] != '"') continue;
+            if (!quoted)
+            {
+                if (i > 0 && !char.IsWhiteSpace(line[i - 1])) return true;
+                quoted = true;
+            }
+            else
+            {
+                if (i + 1 < line.Length && !char.IsWhiteSpace(line[i + 1])) return true;
+                quoted = false;
+            }
+        }
+        return quoted;
+    }
 
     public static bool TryParse(string verb, IReadOnlyList<string> args, out ShowCommand cmd, out string error)
     {
@@ -794,7 +1114,7 @@ public static class ShowCommandParser
                     var isStage = a1 is "" or "seen" or "done" or "ok" or "found" or "inposition" or "in-position";
                     var stage = a1 is "done" or "ok" or "found" or "inposition" or "in-position" ? "done" : "seen";
                     var by = isStage ? Arg(2) : Arg(1);
-                    if (by.Length > 40) by = by[..40];
+                    if (by.Length > SignalBoard.ByMax) by = by[..SignalBoard.ByMax];
                     cmd = new(ShowCommandKind.Ack, Number: id, Text: by.Replace("|", "/") + "|" + stage);
                     return true;
                 }
@@ -867,7 +1187,11 @@ public static class ShowCommandParser
                     cmd = new(ShowCommandKind.Listen, Number: OnOff(Arg(0))); return true;
 
                 case "report":
-                    cmd = new(ShowCommandKind.Report, Text: Arg(0).ToLowerInvariant() is "csv" ? "csv" : "html"); return true;
+                {
+                    // report [html|csv|network]: the page unless a file is named — the report's CSV, or the show network's lines.
+                    var format = Arg(0).ToLowerInvariant();
+                    cmd = new(ShowCommandKind.Report, Text: format is "csv" or ShowReport.NetworkFormat ? format : "html"); return true;
+                }
 
                 case "screen": case "screens":
                 {
@@ -912,6 +1236,29 @@ public static class ShowCommandParser
                         }
                     }
                     throw new FormatException("screen takes identify [screen], go <preset|/page> [screen], name <id> <name>, or save <preset> <screen>");
+                }
+
+                case "window": case "windows": case "win":
+                {
+                    // window <action> <who> [argument…]: who is one word (a window name, an id or all), so the rest is
+                    // the argument whole: a page, a setup, words for the holding page.
+                    var action = Arg(0).ToLowerInvariant();
+                    var who = Arg(1);
+                    var rest = string.Join(' ', args.Skip(2)).Trim();
+                    if (action.Length == 0) throw new FormatException(ScreenWindows.Actions);
+                    if (action is not ("new" or "show" or "cue" or "hold" or "release" or "identify" or "reload" or "loss" or "fade" or "rename" or "revoke" or "delete" or "grant" or "withdraw"))
+                        throw new FormatException($"window {action}? It takes new, show, cue, hold, release, identify, reload, loss, fade, rename, revoke, delete, grant or withdraw");
+                    if (who.Length == 0 && action is "new" or "rename" or "delete") throw new FormatException($"window {action} takes a window name");
+                    // A grant names its one window and its app; a withdraw names its window or all: neither defaults to every window.
+                    if (action == "grant" && (who.Length == 0 || rest.Length == 0)) throw new FormatException("window grant takes a window and a show app (its id, or its name in quotes)");
+                    if (action == "grant" && who.Equals("all", StringComparison.OrdinalIgnoreCase)) throw new FormatException("Grant one window at a time");
+                    if (action == "withdraw" && who.Length == 0) throw new FormatException("window withdraw takes a window (or all)");
+                    if (action is "grant" or "withdraw" && rest.Length > ScreenWindows.MaxAppName) throw new FormatException($"a show app's name is at most {ScreenWindows.MaxAppName} characters — name it by its id");
+                    if (who.Length > 40 || (who.Length > 0 && !ScreenWindows.ValidName(who))) throw new FormatException("a window is named with letters, digits, - and _ (or all)");
+                    if (action is "show" or "cue" && rest.Length == 0) throw new FormatException($"window {action} takes a window and what to show: a page (/clock), a setup, holding or black");
+                    if (rest.Length > 400) throw new FormatException("that's longer than a window command takes");
+                    cmd = new(ShowCommandKind.Window, Text: ShowArgs.Pack(action, who.Length == 0 ? "all" : who, rest));
+                    return true;
                 }
 
                 case "ltc":
@@ -1034,6 +1381,14 @@ public static class ShowCommandParser
                     throw new FormatException("patterns takes end [seconds], restart, play, pause, stop or seek <m:ss>");
                 }
 
+                case "playout":
+                    return TryParsePlayout(args, out cmd);
+
+                case "peer":
+                    return TryParsePeer(args, out cmd, out error);
+                case "desk":
+                    return TryParseDesk(args, out cmd, out error);
+
                 case "undo":
                     cmd = new(ShowCommandKind.Undo, Number: 1); return true;
                 case "redo":
@@ -1114,6 +1469,148 @@ public static class ShowCommandParser
         }
     }
 
+    /// <summary>
+    /// <c>peer &lt;app&gt; &lt;line&gt;</c>: exactly two arguments, the app's word and the line as one argument, passed on whole —
+    /// no word of it is split, joined, trimmed or unescaped here, so what its app runs is what was sent. A control character in
+    /// either is refused: the packed form would cut the line at one.
+    /// </summary>
+    private static bool TryParsePeer(IReadOnlyList<string> args, out ShowCommand cmd, out string error)
+    {
+        cmd = default;
+        error = "";
+        if (args.Count != 2 || args[0].Trim().Length == 0 || args[1].Trim().Length == 0)
+        {
+            error = PeerTakes;
+            return false;
+        }
+        if (args[0].Any(char.IsControl) || args[1].Any(char.IsControl))
+        {
+            error = LineFence.Control;
+            return false;
+        }
+        cmd = new ShowCommand(ShowCommandKind.Peer, Text: ShowArgs.Pack(args[0].Trim(), args[1]));
+        return true;
+    }
+
+    /// <summary>
+    /// <c>desk approve &lt;id&gt; [high]</c>, <c>desk approve next</c>, <c>desk reject &lt;id&gt;|next [&lt;why…&gt;]</c>. The id is
+    /// a proposal's (p17, or whole: p17-k3m9) or <c>next</c>, the oldest waiting. What <c>high</c> and <c>next</c> may approve is the
+    /// desk's rule, not the grammar's.
+    /// </summary>
+    private static bool TryParseDesk(IReadOnlyList<string> args, out ShowCommand cmd, out string error)
+    {
+        cmd = default;
+        error = "";
+        var words = args.Select(a => a.Trim()).Where(a => a.Length > 0).ToList();
+        var action = words.Count > 0 ? words[0].ToLowerInvariant() : "";
+        if (action is not ("approve" or "reject"))
+        {
+            error = "desk takes approve or reject";
+            return false;
+        }
+        var id = words.Count > 1 ? words[1] : "";
+        var next = id.Equals("next", StringComparison.OrdinalIgnoreCase);
+        if (!next && !ProposalDesk.LooksLikeId(id))
+        {
+            error = $"desk {action} takes a proposal id (p17) or next";
+            return false;
+        }
+        var rest = words.Skip(2).ToList();
+        var high = false;
+        var why = "";
+        if (action == "approve")
+        {
+            high = rest is [var word] && word.Equals("high", StringComparison.OrdinalIgnoreCase);
+            if (rest.Count > 0 && !high)
+            {
+                error = "desk approve takes a proposal id and, for a high one, the word high — nothing more";
+                return false;
+            }
+        }
+        else
+        {
+            why = string.Join(' ', rest);
+            if (why.Length > DeskWhyChars || why.Any(char.IsControl))
+            {
+                error = $"desk reject takes a reason of at most {DeskWhyChars.ToString(CultureInfo.InvariantCulture)} characters, on one line";
+                return false;
+            }
+        }
+        cmd = new ShowCommand(ShowCommandKind.Desk, Text: ShowArgs.Pack(action, next ? "next" : id, why), Flag: high);
+        return true;
+    }
+
+    /// <summary>
+    /// <c>playout [&lt;link&gt;] &lt;action&gt; …</c>. A link's name is never an action word, so a first word that is no action names
+    /// the link. Every word is read and none is left over: <c>playout pause stage-left</c> is refused, never a pause of another link.
+    /// Throws <see cref="FormatException"/> with the words for a line that is not one.
+    /// </summary>
+    private static bool TryParsePlayout(IReadOnlyList<string> args, out ShowCommand cmd)
+    {
+        const string Takes = "playout takes end, restart, play, pause, stop, seek, cue or go";
+        var words = args.Select(a => a.Trim()).Where(a => a.Length > 0).ToList();
+        var link = "";
+        if (words.Count > 0 && !PlayoutRules.IsAction(words[0]) && !words[0].Equals(PlayoutRules.TrustWord, StringComparison.OrdinalIgnoreCase)
+            && !words[0].Equals(PlayoutRules.FloorWord, StringComparison.OrdinalIgnoreCase))
+        {
+            link = words[0].ToLowerInvariant();
+            if (PlayoutRules.NameProblem(link) is { } why) throw new FormatException(Takes + ", after a link's name: " + why);
+            words.RemoveAt(0);
+        }
+        if (words.Count > 0 && words[0].Equals(PlayoutRules.TrustWord, StringComparison.OrdinalIgnoreCase))
+        {
+            // A certificate is a link's own: trust names its link, and the hex a person typed of it, spaces and all ("03e9 b152").
+            if (link.Length == 0) throw new FormatException("playout trust names its link: playout stage-left trust <hex of its certificate>");
+            if (PlayoutRules.TrustHex(string.Join("", words.Skip(1))) is not { } hex)
+                throw new FormatException($"playout trust takes {PlayoutRules.TrustHexMin.ToString(CultureInfo.InvariantCulture)} to 64 hex digits of the certificate, as its fingerprint shows them");
+            cmd = new ShowCommand(ShowCommandKind.PlayoutTrust, Text: ShowArgs.Pack(link, hex));
+            return true;
+        }
+        if (words.Count > 0 && words[0].Equals(PlayoutRules.FloorWord, StringComparison.OrdinalIgnoreCase))
+        {
+            // A floor is a link's own: lowering it names its link, and the one word that says what is done to it.
+            if (link.Length == 0) throw new FormatException("playout floor names its link: playout patterns floor lower");
+            if (words.Count != 2 || !words[1].Equals("lower", StringComparison.OrdinalIgnoreCase))
+                throw new FormatException("playout <link> floor takes lower and nothing more: playout patterns floor lower");
+            cmd = new ShowCommand(ShowCommandKind.PlayoutFloor, Text: link);
+            return true;
+        }
+        if (words.Count == 0 || !PlayoutRules.IsAction(words[0])) throw new FormatException(Takes);
+        var action = words[0].ToLowerInvariant();
+        var rest = words.Skip(1).ToList();
+        double number = 0;
+        string list = "", item = "";
+        var together = false;
+        switch (action)
+        {
+            case "end":
+                if (rest.Count > 1) throw new FormatException("playout end takes the seconds before the clip's end and nothing more");
+                number = rest.Count == 0 ? 10
+                    : int.TryParse(rest[0], NumberStyles.None, CultureInfo.InvariantCulture, out var k) && k is >= 1 and <= 3600 ? k
+                    : throw new FormatException("playout end takes the seconds before the clip's end (1-3600, default 10)");
+                break;
+            case "restart" or "play" or "pause" or "stop":
+                if (rest.Count > 0) throw new FormatException($"playout {action} takes nothing after it (a link's name goes before it: playout stage-left {action})");
+                break;
+            case "seek":
+                if (rest.Count != 1 || !TryParseSpan(rest[0], out var at) || at > TimeSpan.FromHours(24))
+                    throw new FormatException("playout seek takes one point in the clip: seconds, m:ss or h:mm:ss");
+                number = Math.Floor(at.TotalSeconds);
+                break;
+            case "cue" or "go":
+                together = action == "go" && rest.Count > 0 && rest[^1].Equals("together", StringComparison.OrdinalIgnoreCase);
+                if (together) rest.RemoveAt(rest.Count - 1);
+                if (rest.Count is 0 or > 2 || !rest.All(PlayoutRules.ValidWord))
+                    throw new FormatException(action == "cue"
+                        ? "playout cue takes a playlist and its item (PlayMap) or a cue (Patterns), each 1-64 characters"
+                        : "playout go takes a playlist and, if not its next, its item (PlayMap) or a cue (Patterns), each 1-64 characters");
+                (list, item) = rest.Count == 2 ? (rest[0], rest[1]) : ("", rest[0]);
+                break;
+        }
+        cmd = new ShowCommand(ShowCommandKind.Playout, Number: number, Text: ShowArgs.Pack(link, action, list, item, together ? "together" : ""));
+        return true;
+    }
+
     /// <summary>on / off / toggle (or empty) → 1 / 0 / -1.</summary>
     private static int OnOff(string s) => s.ToLowerInvariant() switch
     {
@@ -1169,20 +1666,97 @@ public static class ShowCommandParser
 /// <summary>
 /// What became of a command (Show Bus §3): <c>accepted</c> (queued — the owner thread didn't confirm in time) or
 /// <c>applied</c> (run; <see cref="Effect"/> says what changed), or refused (<see cref="Ok"/> false, <see cref="Error"/>).
-/// <see cref="Refs"/> names what it made: a message's signal id, an AI agent's proposal id.
+/// <see cref="Refs"/> names what it made by number: a message's signal id, an AI agent's proposal id. <see cref="RefIds"/> names what
+/// it made by an id that is no number (a shared proposal's, <c>p17-k3m9</c>); both ride the receipt's one <c>refs</c> object.
 /// </summary>
-public sealed record CommandReceipt(string Id, bool Ok, string Stage, string Effect, string? Error, IReadOnlyDictionary<string, long>? Refs = null)
+public sealed record CommandReceipt(string Id, bool Ok, string Stage, string Effect, string? Error, IReadOnlyDictionary<string, long>? Refs = null,
+    IReadOnlyDictionary<string, string>? RefIds = null)
 {
     public static CommandReceipt Accepted(string id) => new(id, true, "accepted", "", null);
     public static CommandReceipt Refused(string id, string error) => new(id, false, "applied", "", error);
+
+    /// <summary>
+    /// Show Bus §3's one follow-up of an <c>accepted</c> receipt that waits on another node (a playout link's peer): the same id's
+    /// final receipt, within <c>receipt.final.ms</c> — that node's final answer once it comes, else unconfirmed in this node's own
+    /// words (it may have run). Never serialised: a WS client and a line transport are sent the follow-up as a receipt of its own;
+    /// HTTP, which answers once, sends none. Null on a receipt that waits on nothing.
+    /// </summary>
+    public Task<CommandReceipt>? Final { get; init; }
+
+    /// <summary>This receipt is the follow-up (§3's <c>final</c>): its JSON ends with <c>"final":true</c>, and a line carries the word after the id.</summary>
+    public bool IsFinal { get; init; }
+
+    /// <summary>
+    /// Answered from this node's record of an id it already ran, which it did not run again (§3's <c>repeat</c>, 13.12.6): its JSON carries
+    /// <c>"repeat":true</c> after any <c>final</c>.
+    /// </summary>
+    public bool Repeat { get; init; }
+
+    /// <summary>
+    /// How late the command ran, in ms, when it ran more than <c>receipt.late.ms</c> after this node read it (§3's <c>lateMs</c>, 13.12.5);
+    /// null when it ran in time, or has not run.
+    /// </summary>
+    public long? LateMs { get; init; }
+
+    /// <summary>
+    /// On a follow-up that says the show thread had still not run the command: what came of it once it ran at last, within
+    /// <c>receipts.kept.ms</c> of its read, for the node's record alone (13.12.6: a RECEIPTS ask after a relink reads what it came to, and
+    /// a repeat is answered so) — its one follow-up has gone, so no carrier sends it. Null when it never ran in that time. Never serialised.
+    /// </summary>
+    public Task<CommandReceipt?>? Later { get; init; }
+
+    /// <summary>A line carrier's words for <see cref="LateMs"/> (a line receipt carries words, not fields): how late it ran; null when in time.</summary>
+    public string? LateNote => LateMs is { } late ? "ran " + late.ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms after it was read (lateMs)" : null;
 
     /// <summary>A request id as the Show Bus allows it: 1–32 of letters, digits, '-' and '_'. Null when not.</summary>
     public static string? CleanId(string? id)
         => id is { Length: > 0 and <= 32 } && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? id : null;
 
-    public byte[] ToJson() => System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object?>
+    /// <summary>
+    /// The receipt's <c>refs</c>: each numbered ref, then each id, a name said once — a number keeps its name when an id is given the
+    /// same one. Empty, never absent, when the command made nothing.
+    /// </summary>
+    public IReadOnlyDictionary<string, object> AllRefs()
     {
-        ["type"] = "receipt", ["id"] = Id, ["ok"] = Ok, ["stage"] = Stage, ["effect"] = Effect,
-        ["error"] = Error, ["refs"] = Refs ?? new Dictionary<string, long>(),
-    });
+        var all = new Dictionary<string, object>(StringComparer.Ordinal);
+        foreach (var (name, number) in Refs ?? new Dictionary<string, long>()) all[name] = number;
+        foreach (var (name, id) in RefIds ?? new Dictionary<string, string>()) all.TryAdd(name, id);
+        return all;
+    }
+
+    /// <summary>
+    /// The receipt's JSON, its fields in §3's order, each of §3's four last fields only where it applies: <c>final</c> on the follow-up,
+    /// <c>repeat</c> on an answer from the record, <c>lateMs</c> on a command that ran late.
+    /// </summary>
+    public byte[] ToJson()
+    {
+        var fields = new Dictionary<string, object?> { ["type"] = "receipt", ["id"] = Id };
+        foreach (var (name, value) in Fields()) fields[name] = value;
+        if (IsFinal) fields["final"] = true;
+        if (Repeat) fields["repeat"] = true;
+        if (LateMs is { } late) fields["lateMs"] = late;
+        return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(fields);
+    }
+
+    /// <summary>
+    /// What a node's record keeps of this receipt (13.12.6): its fields after the id, as one JSON object in §3's order — <c>ok</c>,
+    /// <c>stage</c>, <c>effect</c>, <c>error</c>, <c>refs</c> and its <c>lateMs</c> — never <c>final</c> or <c>repeat</c>, which say how it
+    /// was answered, not what came of it.
+    /// </summary>
+    public string RecordJson()
+    {
+        var fields = new Dictionary<string, object?>();
+        foreach (var (name, value) in Fields()) fields[name] = value;
+        if (LateMs is { } late) fields["lateMs"] = late;
+        return System.Text.Json.JsonSerializer.Serialize(fields);
+    }
+
+    private IEnumerable<(string, object?)> Fields()
+    {
+        yield return ("ok", Ok);
+        yield return ("stage", Stage);
+        yield return ("effect", Effect);
+        yield return ("error", Error);
+        yield return ("refs", AllRefs());
+    }
 }

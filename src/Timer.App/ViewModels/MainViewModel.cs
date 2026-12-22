@@ -106,13 +106,10 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
     public event Action<MessageState>? MessageChanged;
     public event Action<string>? CommandRecorded;
 
-    // True while a remote command runs, so only the operator's own actions are offered to Companion's recorder.
-    private bool _executingRemote;
-
     /// <summary>Offer an operator action to Companion's action recorder (no-op for remote commands).</summary>
     private void RecordUi(string line)
     {
-        if (_executingRemote) return;
+        if (_receipts.Remote) return;
         try { CommandRecorded?.Invoke(line); } catch (Exception) { }
     }
 
@@ -122,7 +119,11 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
     {
         _store = store;
         _license = license;
+        _context = new ServedContext(_hub);
+        _peerContexts = new PeerContexts(_nodes);
         _ui = Dispatcher.CurrentDispatcher;
+        _nodes.Bound += OnNodeBound;   // raised on any thread; saved and journalled on the show thread
+        _sightings.Seen += OnKeySeenInClear;   // the same: a key seen in clear is saved and journalled on the show thread
         _supervisor = new Stagewatch.Integrations.IntegrationSupervisor(work => _ui.BeginInvoke(work), () => { if (!_disposed) ApplyIntegrations(); }, m => StatusLine = m);
 
         Presets = new ObservableCollection<TimerPreset>(_store.Settings.Presets);
@@ -173,10 +174,12 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
         _engine.SetDuration(TimeSpan.Zero);
 
         _companion = new CompanionServer(this);
+        _companion.CommandRejected += SayRefused;
 
         InitSystems();
         InitLtc();
         RefreshScreenCopies();
+        _ = Windowing;   // the saved windows, ready before any server asks for them
         InitAux();
         InitSlides();
 
@@ -185,7 +188,7 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
         var todTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
         todTimer.Tick += (_, _) =>
         {
-            _hub.MarkAlive();      // first: proves the show thread is turning over, even when nothing changes
+            _context.MarkAlive();  // first: proves the show thread is turning over, even when nothing changes (and, after a stall, builds the context now)
             TimeOfDayText = Fmt(DateTime.Now);
             UpdateStretchInfo();
             UpdateSystems();
@@ -242,6 +245,28 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
 
     /// <summary>The acknowledgement loop is Production; on lower tiers a message simply goes out.</summary>
     private bool CrewCuesAllowed => FeatureGate.AllowsCrewCues(_license.Tier);
+
+    // ================================================================== refusals at the doors
+
+    /// <summary>The newest words a server refused a line with, waiting for the status line; null once shown.</summary>
+    private string? _refusedWords;
+    private int _refusedQueued;
+
+    /// <summary>
+    /// A line refused at a door (OSC, Companion TCP, HTTP, a WebSocket, MCP), said on the status line. Latest wins: a sender that floods
+    /// refused lines queues at most one item on the show thread, which shows the newest words. Any thread.
+    /// </summary>
+    private void SayRefused(string words)
+    {
+        Volatile.Write(ref _refusedWords, words);
+        if (Interlocked.Exchange(ref _refusedQueued, 1) == 0) _ui.BeginInvoke(DrainRefused);
+    }
+
+    private void DrainRefused()
+    {
+        Interlocked.Exchange(ref _refusedQueued, 0);
+        if (Interlocked.Exchange(ref _refusedWords, null) is { } words) StatusLine = words;
+    }
 
     // ================================================================== frame loop
 
@@ -612,7 +637,9 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
                 Kind = it.Kind,
                 Fixed = it.StartMode == StartMode.Fixed,
                 HardOut = it.HardOut ?? "",
-                AdjustSeconds = it.AdjustSeconds
+                AdjustSeconds = it.AdjustSeconds,
+                PlayoutCues = it.Playout.Count,
+                ItemId = it.Id,
             });
         }
         HasRundown = items.Count > 0;
@@ -692,9 +719,14 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
     /// <summary>An operator action from a menu, through the one command grammar (and offered to Companion's recorder).</summary>
     public void RunOperatorLine(string line)
     {
-        RecordUi(line);
-        RunCommandLine(line);
+        // A line for another app, or a decision on a proposal, is never offered to a deck's recorder: a recorded button would send
+        // it again with nobody reading it, and a deck does not send these.
+        if (!IsPersonLine(line)) RecordUi(line);
+        RunCommandLine(line, DeskOrigin.Operator);
     }
+
+    private static bool IsPersonLine(string line)
+        => ShowCommandParser.Tokens(line) is [var verb, ..] && ProposalDesk.PersonVerbs.Contains(verb.Trim(), StringComparer.OrdinalIgnoreCase);
 
     public void SetMessage(string text, MessageUrgency urgency, FlashRate flash) => SetMessage(text, urgency, flash, 0);
 
@@ -748,10 +780,10 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
     {
         _ui.BeginInvoke(() =>
         {
-            _executingRemote = true;
+            var found = _receipts.EnterRemote();
             try { ExecuteNow(command); }
             catch (Exception ex) { StatusLine = $"Remote command failed: {ex.Message}"; }
-            finally { _executingRemote = false; }
+            finally { _receipts.LeaveRemote(found); }
         });
     }
 
@@ -817,6 +849,7 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
                 else SetHolographic(c.Number < 0 ? !Settings.Display.Holographic : false);
                 break;
             case ShowCommandKind.Screen: ApplyScreenCommand(c.Get<ScreenArgs>()); break;
+            case ShowCommandKind.Window: ApplyWindowCommand(c.Get<WindowArgs>(), c.By); break;
             case ShowCommandKind.Aux: ApplyAuxCommand(c.Number, c.Get<AuxArgs>()); break;
             case ShowCommandKind.DeptNote:
             {
@@ -831,6 +864,14 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
             case ShowCommandKind.Patterns:
                 PatternsVideoCommand(c.Text ?? "end", (int)c.Number);
                 break;
+            case ShowCommandKind.Playout: PlayoutCommand(c); break;
+            // Trusting a certificate is a person's choice on this desk, beside its fingerprint (TrustPlayoutCertificate): a line of it,
+            // from any door or this desk's own triggers, is refused here as at every door.
+            case ShowCommandKind.PlayoutTrust: Refuse(PlayoutRules.TrustLineWords); break;
+            // Lowering a floor is a person's choice on this desk too (LowerPlayoutFloor): a line of it is refused here as at every door.
+            case ShowCommandKind.PlayoutFloor: Refuse(PlayoutRules.FloorLineWords); break;
+            // A person's line to another app, and a person's decision on a proposal: the desk's, by whoever the door named.
+            case ShowCommandKind.Peer or ShowCommandKind.Desk: DeskCommand(c); break;
             case ShowCommandKind.Loop: _show.SetLoop((int)c.Number); break;
             case ShowCommandKind.Ltc:
             {
@@ -898,7 +939,9 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
             s.Display.CueLadderId,
             Pricing.TierName(_license.Tier),
             FeatureKeys(_license.Tier),
-            s.Holding.Images.Select(i => (i.Id, i.Name)).ToArray());
+            s.Holding.Images.Select(i => (i.Id, i.Name)).ToArray(),
+            PlayoutConfig(),
+            Desk.PeersSaid);
         Volatile.Write(ref _remoteConfig, cfg);
     }
 
@@ -946,23 +989,29 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
         if (!allowed) { RemoteLine = ""; return; }
 
         var problems = new List<string>();
+        string? noCertificate = null;
         if (r.WebEnabled)
         {
-            var web = new WebServer(this, () => _store.Snapshot.Remote.Pin);   // web threads read the snapshot, never the live settings
-            web.CommandRejected += m => _ui.BeginInvoke(() => StatusLine = m);
+            // Web threads read the snapshot, never the live settings; every server this process makes answers for its one inst from one record.
+            var web = new WebServer(this, () => _store.Snapshot.Remote.Pin) { Receipts = _linkReceipts };
+            web.CommandRejected += SayRefused;
             if (r.Https) web.Certificate = Certificate;
             web.RequireHttps = r.Https && r.RequireHttps && web.Certificate is not null;
-            try { web.Start(r.WebPort, r.WebBindAll); _web = web; }
+            // HTTPS asked for and no certificate: said at every start of the server, never a quiet plain HTTP.
+            if (r.Https && web.Certificate is null)
+                noCertificate = "Remote: " + (r.RequireHttps ? "Require HTTPS is not in force. " : "") + (_certificateProblem ?? "No certificate this run: HTTPS is off");
+            try { web.Start(r.WebPort, r.WebBindAll); _web = web; Windowing.Web = web; }
             catch (Exception ex) when (ex is SocketException or ArgumentOutOfRangeException) { problems.Add($"web port {r.WebPort} is unavailable"); }
         }
         if (r.OscEnabled)
         {
-            var osc = new OscServer(this);
-            osc.CommandRejected += m => _ui.BeginInvoke(() => StatusLine = m);
+            var osc = new OscServer(this, this);
+            osc.CommandRejected += SayRefused;
             try { osc.Start(r.OscPort, r.OscBindAll, r.OscFeedbackHost, r.OscFeedbackPort); _osc = osc; }
             catch (Exception ex) when (ex is SocketException or ArgumentOutOfRangeException) { problems.Add($"OSC port {r.OscPort} is unavailable"); osc.Dispose(); }
         }
-        if (problems.Count > 0) StatusLine = "Remote: " + string.Join(", ", problems) + " — change it in Settings → Remote";
+        if (problems.Count > 0) StatusLine = "Remote: " + string.Join(", ", problems) + " — change it in Settings → Remote" + (noCertificate is null ? "" : ". " + noCertificate);
+        else if (noCertificate is not null) StatusLine = noCertificate;
         UpdateRemoteLine();
     }
 
@@ -970,18 +1019,40 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
     {
         if (_web is null) { RemoteLine = _osc is null ? "" : $"OSC :{_osc.Port}"; return; }
         var host = Settings.Remote.WebBindAll ? LanAddresses().FirstOrDefault() ?? "localhost" : "localhost";
-        RemoteLine = $"Remote: {(_web.RequireHttps ? "https" : "http")}://{host}:{_web.Port}" + (_osc is null ? "" : $"  ·  OSC :{_osc.Port}");
+        RemoteLine = $"Remote: {(_web.RequireHttps ? "https" : "http")}://{host}:{_web.Port}"
+                     + (Settings.Remote.Https && _web.Certificate is null ? " (HTTPS off: no certificate)" : "") + (_osc is null ? "" : $"  ·  OSC :{_osc.Port}");
     }
 
     private System.Security.Cryptography.X509Certificates.X509Certificate2? _certificate;
     private bool _certificateTried;
+    /// <summary>What this run's certificate read said (a replacement or a problem), journalled; null when it said nothing.</summary>
+    private JournalEntry? _certificateNote;
+    /// <summary>What went wrong at this run's certificate read (always said when there is no certificate); null when nothing did.</summary>
+    private string? _certificateProblem;
 
-    /// <summary>This install's certificate, made on first use (null if it couldn't be — the web stays plain HTTP).</summary>
+    /// <summary>
+    /// This install's certificate, read or made once per run on its first use (null if it couldn't be — the web stays plain HTTP).
+    /// Show thread. Whatever that read has to say — a kept certificate replaced, which every app and presenter PC that pinned the old
+    /// one sees as CERTIFICATE CHANGED until its operator accepts the new one, or why there is none or it was kept — is journalled and
+    /// put on the status line, and goes again into a show journal resumed after it (<see cref="OpenJournal"/>).
+    /// </summary>
     public System.Security.Cryptography.X509Certificates.X509Certificate2? Certificate
     {
         get
         {
-            if (!_certificateTried) { _certificateTried = true; _certificate = NodeCertificate.LoadOrCreate(Settings.Integrations.RoomName); }
+            if (!_certificateTried)
+            {
+                _certificateTried = true;
+                var read = NodeCertificate.LoadOrCreate(Settings.Integrations.RoomName);
+                _certificate = read.Certificate;
+                _certificateProblem = read.Problem;
+                if (read.Note is { } note)
+                {
+                    _certificateNote = new JournalEntry(DateTime.UtcNow, JournalKind.Note, -1, note);
+                    _journal.Add(_certificateNote);
+                }
+                if (read.Line is { } line) StatusLine = line;
+            }
             return _certificate;
         }
     }
@@ -994,6 +1065,7 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
         try { _web?.StopAsync().GetAwaiter().GetResult(); } catch { }
         try { _osc?.Dispose(); } catch { }
         _web = null;
+        if (_windowDirector is not null) _windowDirector.Web = null;
         _osc = null;
     }
 
@@ -1172,14 +1244,14 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
         if (p is null) return;
         _ui.BeginInvoke(() =>
         {
-            _executingRemote = true;
+            var found = _receipts.EnterRemote();
             try
             {
                 LoadPreset(p);
                 if (autoStart) StartTimer();
                 Publish();
             }
-            finally { _executingRemote = false; }
+            finally { _receipts.LeaveRemote(found); }
         });
     }
 
@@ -1259,6 +1331,10 @@ public sealed partial class MainViewModel : ObservableObject, ICompanionBridge, 
         if (_pendingRecovery is null) SaveSession(cleanClose: true); // keep an unanswered recovery for next launch
         try { SetThreadExecutionState(EsContinuous); } catch (EntryPointNotFoundException) { }
         StopRemote();
+        // No first use can arrive now: a binding whose save was still posted to the show thread is saved here, so the
+        // settings written at exit carry every pair and a restart never leaves a used key free for whichever app comes first.
+        SaveBindings();
+        SaveSightings();
         DisposeIntegrations();
         _companion.StopAsync().GetAwaiter().GetResult();
         _engine.Dispose();
@@ -1291,10 +1367,15 @@ public sealed partial class RundownRow : ObservableObject
     public bool HasLabels => LabelChips.Count > 0;
     public string GroupDetail { get; init; } = "";
     public bool GroupOver { get; init; }
-    /// <summary>Planned start (📌 fixed), curfew, trims, plus ↪ when the item rolls into the next on its own.</summary>
+    /// <summary>How many playout cues the item has (its right-click cues and GOes them now).</summary>
+    public int PlayoutCues { get; init; }
+    /// <summary>The id of the item this row drew: a press from its menu finds the item by its place and this id, or refuses.</summary>
+    public string ItemId { get; init; } = "";
+    /// <summary>Planned start (📌 fixed), curfew, trims, ▶ and the number of its playout cues, plus ↪ when the item rolls into the next on its own.</summary>
     public string Subtitle => (PlannedStartText + (Fixed ? " 📌" : "")
         + (HardOut.Length > 0 ? $"  ⏹ {HardOut}" : "")
         + (AdjustSeconds != 0 ? $"  {(AdjustSeconds < 0 ? "−" : "+")}{TimerTick.FormatSeconds(Math.Abs(AdjustSeconds))}" : "")
+        + (PlayoutCues > 0 ? $"  ▶ {PlayoutCues.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : "")
         + (AutoAdvance ? "  ↪" : "")).Trim();
 
     [ObservableProperty] private bool _isCurrent;

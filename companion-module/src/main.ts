@@ -9,7 +9,7 @@ import {
 } from '@companion-module/base'
 import { UpdateActions } from './actions.js'
 import { DEFAULT_PORT, GetConfigFields, type ModuleConfig } from './config.js'
-import { StagewatchConnection, type LinkStatus } from './connection.js'
+import { routeReceipt, StagewatchConnection, type LinkStatus, type Receipt } from './connection.js'
 import { UpdateFeedbacks } from './feedbacks.js'
 import { UpdatePresets } from './presets.js'
 import {
@@ -18,6 +18,10 @@ import {
 	deriveVariables,
 	diffValues,
 	feedbacksAffected,
+	playoutOffered,
+	readPeers,
+	readPlayoutLinks,
+	type DeskAccess,
 	type ShowConfig,
 	type Snapshot,
 	type VariableValues,
@@ -48,7 +52,20 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	config!: ModuleConfig
 	snapshot: Snapshot | null = null
 	showConfig: ShowConfig = EMPTY_CONFIG
+	/** A CONFIG has been heard from Stagewatch since this instance began: until then nothing is known of its grammar or licence. */
+	configHeard = false
 	isConnected = false
+	/** The latest answer Stagewatch gave a playout press, or why the latest was not sent (`playout_answer`). */
+	#playoutAnswer = ''
+	/** The id the latest playout press went with; null when it was not sent. */
+	#latestPlayout: string | null = null
+	/**
+	 * What this connection's address may do with a person's lines, as Stagewatch's ACCESS line last said; null until it says (and again
+	 * once the link drops): the desk and peer actions then send, and Stagewatch answers.
+	 */
+	access: DeskAccess | null = null
+	/** A high proposal's first desk_approve press: its id and when, so a second press within 3 s approves it by its id with HIGH. */
+	deskArmed: { id: string; at: number } | null = null
 
 	#conn: StagewatchConnection | null = null
 	#vars: VariableValues = {}
@@ -90,6 +107,47 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		else this.log('debug', `→ ${line}`)
 	}
 
+	/**
+	 * Send a line that drives another app's air (`PLAYOUT …`, `PATTERNS …`) with a request id, so what Stagewatch — and through it the
+	 * peer — answers reaches the log and `playout_answer`: a refusal at Stagewatch's door, the peer's own words, or the answer lost
+	 * with the link. Dropped, never queued, while offline.
+	 */
+	sendPlayout(line: string): void {
+		const id = this.#conn?.request(line) ?? null
+		this.#latestPlayout = id
+		if (id === null) {
+			this.log('warn', `Not connected to Stagewatch — "${line}" was not sent`)
+			this.#setPlayoutAnswer('not sent — not connected to Stagewatch')
+			return
+		}
+		this.log('debug', `→ @${id} ${line}`)
+	}
+
+	/**
+	 * Send a line with a request id so Stagewatch's receipt — what it did, or why not — reaches this connection's log as every
+	 * receipt does (a window grant or withdraw: a refusal at Companion's door is said in Stagewatch's own words). Its answer never
+	 * reaches `playout_answer`. Dropped, never queued, while offline.
+	 */
+	sendWithReceipt(line: string): void {
+		const id = this.#conn?.request(line) ?? null
+		if (id === null) {
+			this.log('warn', `Not connected to Stagewatch — "${line}" was not sent`)
+			return
+		}
+		this.log('debug', `→ @${id} ${line}`)
+	}
+
+	#onReceipt(r: Receipt): void {
+		const to = routeReceipt(r, this.#latestPlayout)
+		this.log(to.log.level, to.log.text)
+		if (to.answer !== null) this.#setPlayoutAnswer(to.answer)
+	}
+
+	#setPlayoutAnswer(words: string): void {
+		this.#playoutAnswer = words
+		this.#pushVariables()
+	}
+
 	// ------------------------------------------------------------------ connection
 
 	#connect(): void {
@@ -110,6 +168,8 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		conn.on('config', (c) => this.#onConfig(c))
 		conn.on('record', (line) => this.#onRecord(line))
 		conn.on('protocolError', (m) => this.log('warn', m))
+		conn.on('receipt', (r) => this.#onReceipt(r))
+		conn.on('access', (a) => this.#onAccess(a))
 		conn.start()
 	}
 
@@ -131,9 +191,9 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 				this.#setConnected(false)
 				break
 			case 'stuck':
-				this.updateStatus(InstanceStatus.UnknownWarning, 'Stagewatch has stopped updating — the time on keys may be frozen')
-				this.log('warn', 'Stagewatch is connected but has stopped updating')
-				this.#setConnected(false)
+				this.updateStatus(InstanceStatus.UnknownWarning, "No current time from Stagewatch — its show thread has stalled or is resuming; the keys are blank until it serves one")
+				this.log('warn', "Stagewatch is connected but serves no current time (its show thread has stalled or is resuming)")
+				this.#setConnected(false, true)
 				break
 			case 'denied':
 				this.updateStatus(InstanceStatus.InsufficientPermissions, s.reason)
@@ -143,12 +203,20 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		}
 	}
 
-	#setConnected(connected: boolean): void {
+	/**
+	 * `linkStands` is a stuck Stagewatch's: the link is up, so what this address may do (`ACCESS`, said once per change) still holds and
+	 * is kept; Stagewatch tells it again only when it changes.
+	 */
+	#setConnected(connected: boolean, linkStands = false): void {
 		const wasConnected = this.isConnected
 		this.isConnected = connected
 		const prev = this.snapshot
-		// Offline means unknown: blank the timer rather than show a frozen, wrong time.
-		if (!connected) this.snapshot = null
+		// Offline means unknown: blank the timer rather than show a frozen, wrong time; and what the deck may do is said again once back.
+		if (!connected) {
+			this.snapshot = null
+			if (!linkStands) this.access = null
+			this.deskArmed = null
+		}
 		if (wasConnected !== connected || prev !== this.snapshot) {
 			this.#pushVariables()
 			this.checkFeedbacks('connected', ...feedbacksAffected(prev, this.snapshot, true))
@@ -165,6 +233,12 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		if (changed.length > 0) this.checkFeedbacks(changed[0], ...changed.slice(1))
 	}
 
+	/** Stagewatch said what this deck may do: the desk keys' grey follows at once. */
+	#onAccess(a: DeskAccess): void {
+		this.access = a
+		this.checkFeedbacks('desk_shut')
+	}
+
 	#licence = ''
 
 	#onConfig(c: ShowConfig): void {
@@ -179,7 +253,10 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 			tier: typeof c.tier === 'string' ? c.tier : undefined,
 			features: Array.isArray(c.features) ? c.features.filter((f) => typeof f === 'string') : undefined,
 			holding: Array.isArray(c.holding) ? c.holding.filter((h) => h && typeof h.id === 'string') : [],
+			playoutLinks: readPlayoutLinks(c.playoutLinks),
+			peers: readPeers(c.peers),
 		}
+		this.configHeard = true
 		this.#pushVariables()
 		// The licence can change while connected (activated mid-show): recheck the dimmed keys.
 		const licence = JSON.stringify([this.showConfig.tier, this.showConfig.features])
@@ -198,6 +275,11 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 			this.showConfig.departments,
 			(this.showConfig.ladders ?? []).map((l) => l.id),
 			(this.showConfig.holding ?? []).map((h) => [h.id, h.name]),
+			// The playout actions and keys come and go with the licence and the links (each link's label is in its dropdown).
+			playoutOffered(this.showConfig, this.configHeard),
+			(this.showConfig.playoutLinks ?? []).map((l) => [l.name, l.kind, l.label]),
+			// The peer dropdown names each show app the config lists.
+			(this.showConfig.peers ?? []).map((p) => [p.id, p.name, p.kind]),
 		])
 		if (shape === this.#shape) return
 		this.#shape = shape
@@ -256,7 +338,11 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 
 	/** One batched IPC message with only the values that changed. */
 	#pushVariables(): void {
-		const next = { ...deriveVariables(this.snapshot, this.isConnected, this.showConfig), ...configVariables(this.showConfig) }
+		const next = {
+			...deriveVariables(this.snapshot, this.isConnected, this.showConfig),
+			...configVariables(this.showConfig),
+			playout_answer: this.#playoutAnswer,
+		}
 		const changed = diffValues(this.#vars, next)
 		this.#vars = next
 		if (Object.keys(changed).length > 0) this.setVariableValues(changed)

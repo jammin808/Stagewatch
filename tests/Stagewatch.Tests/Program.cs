@@ -16,6 +16,9 @@ void Check(bool cond, string name)
     if (cond) { passes++; }
     else { failures++; Console.WriteLine("FAIL: " + name); }
 }
+bool OnWindows(string what) => Bench.OnWindows(what);
+// The fence's first listing, before any check makes a temporary folder or file (Scratch.End lists again at the end).
+Scratch.Begin();
 
 // ---------------------------------------------------------------- engine
 {
@@ -163,8 +166,8 @@ void Check(bool cond, string name)
 
 // ---------------------------------------------------------------- show files & 12-hour clock
 {
-    var dir = Path.Combine(Path.GetTempPath(), "sw-show-" + Guid.NewGuid().ToString("N"));
-    Directory.CreateDirectory(dir);
+    using var showDir = Scratch.Folder("show");
+    var dir = showDir.Path;
     var settings = new AppSettings();
     settings.Presets[2].Label = "Keynote"; settings.Presets[2].DurationSeconds = 2700; settings.Presets[2].Message = "Keynote — 45";
     settings.Rundown = new Rundown { ScheduledStart = "19:00", Items = { new RundownItem { Title = "Welcome", Speaker = "Ana", DurationSeconds = 300, AutoAdvance = true }, new RundownItem { Title = "Awards", DurationSeconds = 5400 } } };
@@ -201,7 +204,6 @@ void Check(bool cond, string name)
     Check(sp.Name == "Sparse" && st.Presets.Count == 12 && st.Presets[4].Label == "Five" && st.Presets[0].Label == "Preset 1", "show: missing presets padded, bad slots ignored");
     Check(st.Rundown.ScheduledStart is null && st.Rundown.Items[0].DurationSeconds == 0, "show: invalid start dropped, negative duration clamped");
     Check(Expect("").Contains("readable"), "show: empty file rejected");
-    Directory.Delete(dir, true);
 
     // 12-hour clock
     var t = new DateTime(2026, 10, 24, 14, 5, 9);
@@ -303,8 +305,8 @@ void Check(bool cond, string name)
     }
 
     // Session file: round trip, clean close, age, corruption.
-    var dir = Path.Combine(Path.GetTempPath(), "sw-session-" + Guid.NewGuid().ToString("N"));
-    var path = Path.Combine(dir, "session.json");
+    using var sessionDir = Scratch.Folder("session", make: false);   // the store makes its folder
+    var path = Path.Combine(sessionDir.Path, "session.json");
     var store = new SessionStore(path);
     var now = DateTime.UtcNow;
     using var live = new TimerEngine { TickIntervalMs = 1000 };
@@ -330,11 +332,13 @@ void Check(bool cond, string name)
     quiet.Save(new SessionState { SavedAtUtc = now.AddSeconds(2), Engine = paused.Capture(), Title = "X" });
     Check(File.GetLastWriteTimeUtc(path) == t1, "session: unchanged idle show is not rewritten");
     paused.Dispose();
-    Directory.Delete(dir, true);
 
     // Licence binding survives docking / network changes: the ID has no network component.
-    var id1 = HardwareId.Get();
-    Check(id1.Length == 32 && id1 == HardwareId.Get(), "hwid: stable 32-char id");
+    if (OnWindows("hwid: stable 32-char id (WMI)"))
+    {
+        var id1 = HardwareId.Get();
+        Check(id1.Length == 32 && id1 == HardwareId.Get(), "hwid: stable 32-char id");
+    }
 }
 
 // ---------------------------------------------------------------- phases
@@ -575,26 +579,34 @@ void Check(bool cond, string name)
     using var osc = new OscServer(control);
     osc.Start(inPort, bindAll: false, "127.0.0.1", fbPort);
     using var sender = new UdpClient();
-    async Task Send(byte[] b) { await sender.SendAsync(b, b.Length, new IPEndPoint(IPAddress.Loopback, inPort)); await Task.Delay(80); }
+    // One receive loop reads this socket's packets in the order they were sent, so the command a packet brings landing says every
+    // packet before it was read: each check waits on that effect, never on a fixed while.
+    int Count() { lock (control.Commands) return control.Commands.Count; }
+    ShowCommand? Last() { lock (control.Commands) return control.Commands.LastOrDefault(); }
+    async Task Send(byte[] b) => await sender.SendAsync(b, b.Length, new IPEndPoint(IPAddress.Loopback, inPort));
+    // A packet that fired twice, or a packet before it that fired when it should not, shows as a count past the one expected.
+    async Task<bool> Sent(byte[] b, int commands) { await Send(b); return await PlayoutLinkTests.Until(() => Count() >= commands) && Count() == commands; }
 
-    await Send(OscCodec.EncodeMessage("/stagewatch/start"));
-    Check(control.Commands.LastOrDefault() is { Kind: ShowCommandKind.Start }, "osc: start");
+    Check(await Sent(OscCodec.EncodeMessage("/stagewatch/start"), 1) && Last() is { Kind: ShowCommandKind.Start }, "osc: start");
+    // The release is judged only once a later packet of another kind has landed: had it fired, the preset would land as the fourth.
     await Send(OscCodec.EncodeMessage("/stagewatch/next", 0));
-    Check(control.Commands.Count == 1, "osc: button release (0) ignored");
     await Send(OscCodec.EncodeMessage("/stagewatch/next", 1));
-    Check(control.Commands.Last() is { Kind: ShowCommandKind.Next }, "osc: button press (1) fires");
     await Send(OscCodec.EncodeMessage("/stagewatch/preset/3", "start"));
-    Check(control.Commands.Last() is { Kind: ShowCommandKind.Preset, Number: 3, Flag: true }, "osc: address args");
-    await Send(OscCodec.EncodeMessage("/nudge", 30.5f));
-    Check(control.Commands.Last() is { Kind: ShowCommandKind.Nudge, Number: 30.5 }, "osc: float + no prefix");
-    await Send(OscCodec.EncodeMessage("/stagewatch/message", "Wrap up", "crit"));
-    Check(control.Commands.Last() is { Kind: ShowCommandKind.Message, Text: "Wrap up", Urgency: MessageUrgency.Critical }, "osc: message");
-    var n = control.Commands.Count;
+    var landed = await PlayoutLinkTests.Until(() => Last() is { Kind: ShowCommandKind.Preset });
+    ShowCommand? second;
+    lock (control.Commands) second = control.Commands.Count > 1 ? control.Commands[1] : null;
+    Check(landed && Count() == 3, "osc: button release (0) ignored");
+    Check(landed && second is { Kind: ShowCommandKind.Next }, "osc: button press (1) fires");
+    Check(landed && Last() is { Kind: ShowCommandKind.Preset, Number: 3, Flag: true }, "osc: address args");
+    Check(await Sent(OscCodec.EncodeMessage("/nudge", 30.5f), 4) && Last() is { Kind: ShowCommandKind.Nudge, Number: 30.5 }, "osc: float + no prefix");
+    Check(await Sent(OscCodec.EncodeMessage("/stagewatch/message", "Wrap up", "crit"), 5)
+          && Last() is { Kind: ShowCommandKind.Message, Text: "Wrap up", Urgency: MessageUrgency.Critical }, "osc: message");
+    var n = Count();
     await Send(new byte[] { 1, 2, 3, 4, 5 });
     await Send(OscCodec.EncodeMessage("/stagewatch/bogus"));
-    Check(control.Commands.Count == n && osc.MessagesRejected >= 1, "osc: junk rejected, server alive");
-    await Send(OscCodec.EncodeMessage("/stagewatch/reset"));
-    Check(control.Commands.Last() is { Kind: ShowCommandKind.Reset }, "osc: still serving after junk");
+    var refused = await PlayoutLinkTests.Until(() => osc.MessagesRejected >= 1);
+    Check(refused && Count() == n, "osc: junk rejected, server alive");
+    Check(await Sent(OscCodec.EncodeMessage("/stagewatch/reset"), n + 1) && Last() is { Kind: ShowCommandKind.Reset }, "osc: still serving after junk");
 
     // Feedback: only changed fields after the first full send.
     control.Snapshots.Publish(new ShowSnapshot { Text = "10:00", Seconds = 600, Title = "A" });
@@ -617,9 +629,11 @@ void Check(bool cond, string name)
     Check(!LicenseManager.IsValidMasterSerial("SWM2.OWNER-BEN." + fakeSig), "licence: forged master signature rejected");
     Check(!LicenseManager.IsValidMasterSerial("SWM2.A.B.C") && !LicenseManager.IsValidMasterSerial(""), "licence: malformed serials rejected");
 
+    // The signature checks don't read the machine; the crafted file below is decrypted with this machine's id (WMI).
+    var thisMachine = OperatingSystem.IsWindows() ? HardwareId.Get() : "HW-NOT-WINDOWS";
     var forged = new License
     {
-        LicenseId = "L-FORGED", Tier = FeatureTier.Pro, Email = "x@y", HardwareId = HardwareId.Get(),
+        LicenseId = "L-FORGED", Tier = FeatureTier.Pro, Email = "x@y", HardwareId = thisMachine,
         IssuedAtUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
         SignatureBase64 = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64))
     };
@@ -628,14 +642,17 @@ void Check(bool cond, string name)
     Check(!CryptoEnvelope.VerifySignature(forged), "licence: garbage signature rejected (no throw)");
 
     // A hand-made "master" license.dat (anyone can encrypt one: the pepper ships in the exe) must not unlock anything.
-    var crafted = new License
+    if (OnWindows("licence: crafted master file rejected (decrypts with the WMI machine id)"))
     {
-        LicenseId = "MASTER-X", Tier = FeatureTier.Master, IsMaster = true, HardwareId = HardwareId.Get(),
-        SignatureBase64 = "MASTER:STAGEWATCH-MASTER-DEV-2026-OWNER-9F3A-77BR"
-    };
-    var blob = CryptoEnvelope.Encrypt(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(crafted), HardwareId.Get());
-    var st = new LicenseManager().TryInstallLicenseFile(blob); // fails before anything is saved
-    Check(st.Tier != FeatureTier.Master && st.LastError is not null, $"licence: crafted master file rejected ({st.LastError})");
+        var crafted = new License
+        {
+            LicenseId = "MASTER-X", Tier = FeatureTier.Master, IsMaster = true, HardwareId = thisMachine,
+            SignatureBase64 = "MASTER:STAGEWATCH-MASTER-DEV-2026-OWNER-9F3A-77BR"
+        };
+        var blob = CryptoEnvelope.Encrypt(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(crafted), thisMachine);
+        var st = new LicenseManager().TryInstallLicenseFile(blob); // fails before anything is saved
+        Check(st.Tier != FeatureTier.Master && st.LastError is not null, $"licence: crafted master file rejected ({st.LastError})");
+    }
 
     // Positive path, only where the owner's signing key exists (never in CI / customer machines).
     var keyPath = Environment.GetEnvironmentVariable("STAGEWATCH_SIGNING_KEY") is { Length: > 0 } kp ? kp
@@ -736,7 +753,8 @@ void Check(bool cond, string name)
 
 // ---------------------------------------------------------------- 2.3: holding images
 {
-    var dir = Path.Combine(Path.GetTempPath(), "sw-holding-test-" + Guid.NewGuid().ToString("N")[..6]);
+    using var holdingDir = Scratch.Folder("holding", make: false);   // the library makes its folder
+    var dir = holdingDir.Path;
     HoldingLibrary.FolderOverride = dir;
     try
     {
@@ -764,7 +782,6 @@ void Check(bool cond, string name)
     finally
     {
         HoldingLibrary.FolderOverride = null;
-        try { Directory.Delete(dir, true); } catch { }
     }
 
     ShowCommand? P(string line) { var t = line.Split(' '); return ShowCommandParser.TryParse(t[0], t.Skip(1).ToList(), out var c, out _) ? c : null; }
@@ -798,9 +815,9 @@ void Check(bool cond, string name)
     var d3 = new DisplaySettings();
     Check(d3.Animations3D && d3.Particles3D && !d3.EggTimer, "3D: animations and particles on by default, hologram first");
 
-    var root = Path.Combine(Path.GetTempPath(), "sw-holo-" + Guid.NewGuid().ToString("N")[..6]);
-    try
+    using (var holoRoot = Scratch.Folder("holo", make: false))   // extraction makes its folder
     {
+        var root = holoRoot.Path;
         var folder = Stagewatch.Remote.WebAssets.ExtractHolo(root);
         var html = File.ReadAllText(Path.Combine(folder, "holo.html"));
         var bundle = new FileInfo(Path.Combine(folder, "holo.bundle.js"));
@@ -811,16 +828,14 @@ void Check(bool cond, string name)
         var bundleText = File.ReadAllText(bundle.FullName);
         Check(bundleText.Contains("Three.js Authors") && bundleText.Contains("MIT"), "holo: three.js licence kept in the bundle");
     }
-    finally { try { Directory.Delete(root, true); } catch { } }
 }
 
 // ---------------------------------------------------------------- external review (2.5) regressions
 {
     // P1: a saved show keeps its time zone and dated start.
-    var dir = Path.Combine(Path.GetTempPath(), "sw-review-" + Guid.NewGuid().ToString("N")[..6]);
-    Directory.CreateDirectory(dir);
-    try
+    using (var reviewDir = Scratch.Folder("review"))
     {
+        var dir = reviewDir.Path;
         var settings = new AppSettings();
         settings.Rundown.TimeZoneId = "Eastern Standard Time";
         settings.Rundown.ScheduledStart = "2026-10-24 14:00";
@@ -880,7 +895,6 @@ void Check(bool cond, string name)
         Check(reread.Settings.Rundown.Items.Count > 0 && !Directory.GetFiles(dir, "*.tmp").Any(), "review P2: the saved file is whole and no temp files are left");
         store.Dispose(); reread.Dispose();
     }
-    finally { try { Directory.Delete(dir, true); } catch { } }
 
     // Crew keys: stable per target, case-insensitive, different per target and per secret.
     Check(CrewKeys.For("s", "Lighting") == CrewKeys.For("s", "lighting ") && CrewKeys.For("s", "Lighting") != CrewKeys.For("s", "Sound")
@@ -890,7 +904,8 @@ void Check(bool cond, string name)
     var linkList = CrewKeys.Links("s", new[] { "Lighting", "lighting", "Video / LED" });
     Check(linkList.Count(l => l.Path.StartsWith("/dept")) == 2 && linkList.Any(l => l.Path == "/dept?name=Video%20%2F%20LED&key=" + CrewKeys.For("s", "Video / LED")),
           "crew keys: one link per page, names escaped");
-    var fresh = new SettingsStore(Path.Combine(Path.GetTempPath(), "sw-new-" + Guid.NewGuid().ToString("N")[..6] + ".json"));
+    using var freshFile = Scratch.File("new", ".json");
+    var fresh = new SettingsStore(freshFile.Path);
     Check(!string.IsNullOrEmpty(fresh.Settings.Remote.CrewSecret) && fresh.Settings.Remote.CrewKeysRequired, "crew keys: every install gets its own secret, on by default");
     fresh.Dispose();
 }
@@ -1243,18 +1258,18 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
 
 // ---------------------------------------------------------------- Patterns video
 {
-    Check(Stagewatch.Integrations.PatternsLink.TryParseState("""{"rev":4,"video":{"file":"sponsor.mp4","tag":"VT","position":62,"length":210,"remaining":148,"playing":true,"ended":false,"loops":false}}""", out var pv)
+    Check(Stagewatch.Integrations.PlayoutStateReader.Read("""{"rev":4,"video":{"file":"sponsor.mp4","tag":"VT","position":62,"length":210,"remaining":148,"playing":true,"ended":false,"loops":false}}""") is { Seq: 4, Video: { } pv }
           && pv is { File: "sponsor.mp4", LengthSeconds: 210, PositionSeconds: 62, Playing: true, CountsDown: true } && pv.Title == "VT sponsor.mp4",
           "patterns: a clip on air with a known length");
-    Check(Stagewatch.Integrations.PatternsLink.TryParseState("""{"video":{"file":"walkin.mp4","position":3,"length":0,"playing":true}}""", out var unknown) && unknown is { CountsDown: false },
+    Check(Stagewatch.Integrations.PlayoutStateReader.Read("""{"video":{"file":"walkin.mp4","position":3,"length":0,"playing":true}}""")?.Video is { CountsDown: false },
           "patterns: length not known yet → no countdown");
-    Check(Stagewatch.Integrations.PatternsLink.TryParseState("""{"video":{"file":"loop.mp4","position":3,"length":30,"playing":true,"loops":true}}""", out var looping) && looping is { CountsDown: false, Loops: true },
+    Check(Stagewatch.Integrations.PlayoutStateReader.Read("""{"video":{"file":"loop.mp4","position":3,"length":30,"playing":true,"loops":true}}""")?.Video is { CountsDown: false, Loops: true },
           "patterns: a looping clip never counts down");
-    Check(Stagewatch.Integrations.PatternsLink.TryParseState("""{"video":null,"live":true}""", out var none) && none is null, "patterns: no clip on air");
-    Check(!Stagewatch.Integrations.PatternsLink.TryParseState("{nope", out _) && Stagewatch.Integrations.PatternsLink.TryParseState("""{"video":{"position":"x","length":1e999}}""", out var odd) && odd is { LengthSeconds: 0 },
+    Check(Stagewatch.Integrations.PlayoutStateReader.Read("""{"video":null,"live":true}""") is { HasVideo: true, Video: null }, "patterns: no clip on air");
+    Check(Stagewatch.Integrations.PlayoutStateReader.Read("{nope") is null && Stagewatch.Integrations.PlayoutStateReader.Read("""{"video":{"position":"x","length":1e999}}""")?.Video is { LengthSeconds: 0 },
           "patterns: malformed frames refused, odd numbers cleaned");
-    Check(Stagewatch.Integrations.PatternsLink.ParseBeacon("""{"patterns":1,"machine":"FOH desk","kind":"desk","wire":9697,"http":9696}"""u8.ToArray(), "10.0.0.5") is { Name: "FOH desk", WirePort: 9697, Address: "10.0.0.5" }
-          && Stagewatch.Integrations.PatternsLink.ParseBeacon("""{"patterns":1,"wire":0}"""u8.ToArray(), "x") is null && Stagewatch.Integrations.PatternsLink.ParseBeacon("""{"room":1}"""u8.ToArray(), "x") is null,
+    Check(Stagewatch.Integrations.PlayoutWire.ParseBeacon("""{"patterns":1,"machine":"FOH desk","kind":"desk","wire":9697,"http":9696}"""u8.ToArray(), "10.0.0.5") is { Name: "FOH desk", WirePort: 9697, Address: "10.0.0.5", Kind: "patterns", Role: "desk", FromHello: false }
+          && Stagewatch.Integrations.PlayoutWire.ParseBeacon("""{"patterns":1,"wire":0}"""u8.ToArray(), "x") is null && Stagewatch.Integrations.PlayoutWire.ParseBeacon("""{"room":1}"""u8.ToArray(), "x") is null,
           "patterns: beacon read (only with the wire on)");
 
     Check(ShowCommandParser.TryParse("patterns", new List<string> { "end" }, out var pe, out _) && pe is { Kind: ShowCommandKind.Patterns, Text: "end", Number: 10 }
@@ -1264,104 +1279,20 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
           && !ShowCommandParser.TryParse("patterns", new List<string> { "send", "STOP" }, out _, out _), "patterns: commands (no raw lines)");
     Check(Stagewatch.Integrations.Copilot.Classify(pe) == Stagewatch.Integrations.CopilotRisk.High, "patterns: the copilot never pre-ticks a clip jump");
 
-    // A fake Patterns desk on loopback: handshake, STATE → reading, VIDEO END on command, reconnect after a drop.
-    var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
-    listener.Start();
-    var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
-    var heard = new System.Collections.Concurrent.ConcurrentQueue<string>();
-    var accepted = 0;
-    System.Net.Sockets.TcpClient? current = null;
-    var server = new Thread(() =>
-    {
-        try
-        {
-            while (true)
-            {
-                var c = listener.AcceptTcpClient();
-                Interlocked.Increment(ref accepted);
-                current = c;
-                var st = c.GetStream();
-                var w = new StreamWriter(st) { AutoFlush = true, NewLine = "\n" };
-                w.WriteLine("""STATE {"video":{"file":"sponsor.mp4","tag":"VT","position":100,"length":210,"playing":true,"loops":false}}""");
-                var r = new StreamReader(st);
-                new Thread(() =>
-                {
-                    try { for (var l = r.ReadLine(); l is not null; l = r.ReadLine()) { heard.Enqueue(l); if (l.StartsWith("PING")) w.WriteLine("OK pong"); } }
-                    catch (IOException) { } catch (ObjectDisposedException) { }
-                }) { IsBackground = true }.Start();
-                // Keep the clip "playing": a frame a second, like Patterns.
-                new Thread(() =>
-                {
-                    try { for (var i = 0; i < 30 && c.Connected; i++) { Thread.Sleep(500); w.WriteLine("""STATE {"video":{"file":"sponsor.mp4","tag":"VT","position":101,"length":210,"playing":true}}"""); } }
-                    catch (IOException) { } catch (ObjectDisposedException) { } catch (InvalidOperationException) { }
-                }) { IsBackground = true }.Start();
-            }
-        }
-        catch (System.Net.Sockets.SocketException) { }
-        catch (ObjectDisposedException) { }
-    }) { IsBackground = true };
-    server.Start();
-
-    bool WaitFor(Func<bool> cond, int ms = 4000) { var sw = System.Diagnostics.Stopwatch.StartNew(); while (sw.ElapsedMilliseconds < ms) { if (cond()) return true; Thread.Sleep(20); } return cond(); }
-    using (var link = new Stagewatch.Integrations.PatternsLink("127.0.0.1", port, "s3cret"))
-    {
-        Check(link.EndIn(10) is { } offline && offline.Contains("isn't connected") && heard.IsEmpty, "patterns: nothing queued while offline");
-        link.Start();
-        Check(WaitFor(() => link.Connected && link.Value is not null), $"patterns: connects ({link.Status})");
-        Check(WaitFor(() => heard.Contains("HELLO Stagewatch") && heard.Contains("AUTH s3cret")), "patterns: HELLO then AUTH with the pairing token");
-        var v = link.Value!;
-        Check(v.Source == "Patterns" && v.DurationSeconds == 210 && v.RemainingSeconds is > 100 and <= 110 && v.Title == "VT sponsor.mp4", $"patterns: STATE → VT countdown ({v.RemainingSeconds:0.0} left)");
-        Check(link.EndIn(10) is null && WaitFor(() => heard.Contains("VIDEO END 10")), "patterns: Last 10 s sends VIDEO END 10");
-        Check(link.Restart() is null && WaitFor(() => heard.Contains("VIDEO RESTART")), "patterns: restart");
-        current!.Close();   // the desk drops us
-        Check(WaitFor(() => Volatile.Read(ref accepted) >= 2 && link.Connected, 8000), $"patterns: reconnects after a drop ({link.Status})");
-        Check(!heard.Any(l => l.Trim().Equals("STOP", StringComparison.OrdinalIgnoreCase)), "patterns: never a bare STOP");
-        Check(link.Play() is { } old && old.Contains("older") && link.Seek(30) is not null && !heard.Any(l => l.StartsWith("VIDEO PLAY") || l.StartsWith("VIDEO SEEK")),
-              "patterns: an older desk isn't sent transport commands it doesn't know");
-    }
-    listener.Stop();
-
-    // Round 86 desks: precise milliseconds, paused, rate, seq, and the transport commands.
-    Check(Stagewatch.Integrations.PatternsLink.TryParseState("""{"video":{"file":"reel.mp4","position":62,"length":210,"playing":true,"positionMs":62500,"lengthMs":210250,"remainingMs":147750,"paused":false,"rate":2,"seekable":true,"seq":7}}""", out var precise)
+    // The link to a desk itself — older and Round 86 desks, pairing, reading, commands, reconnects — is PlayoutLinkTests'.
+    // Round 86 desks' STATE: precise milliseconds, paused, rate and seq.
+    Check(Stagewatch.Integrations.PlayoutStateReader.Read("""{"video":{"file":"reel.mp4","position":62,"length":210,"playing":true,"positionMs":62500,"lengthMs":210250,"remainingMs":147750,"paused":false,"rate":2,"seekable":true,"seq":7}}""")?.Video is { } precise
           && precise is { Transport: true, Seq: 7, Rate: 2, Paused: false } && Math.Abs(precise.PositionSeconds - 62.5) < 0.001 && Math.Abs(precise.LengthSeconds - 210.25) < 0.001,
           "patterns: Round 86 STATE read to the millisecond");
-    Check(Stagewatch.Integrations.PatternsLink.TryParseState("""{"video":{"file":"live.mp4","positionMs":4000,"lengthMs":null,"remainingMs":null,"playing":true,"seq":1}}""", out var unk)
+    Check(Stagewatch.Integrations.PlayoutStateReader.Read("""{"video":{"file":"live.mp4","positionMs":4000,"lengthMs":null,"remainingMs":null,"playing":true,"seq":1}}""")?.Video is { } unk
           && unk is { CountsDown: false, Transport: true }, "patterns: lengthMs null = no countdown");
-    Check(Stagewatch.Integrations.PatternsLink.ParseBeacon("""{"t":"patterns","v":1,"id":"ab12","name":"FOH","machine":"FOH desk","web":9696,"wire":9697,"role":"desk","caps":["video.clock","video.seek"],"proto":1}"""u8.ToArray(), "10.0.0.9") is { Name: "FOH desk", WirePort: 9697 }
-          && Stagewatch.Integrations.PatternsLink.ParseBeacon("""{"t":"main","v":1,"wire":9697}"""u8.ToArray(), "x") is null,
+    // A hello whose id is too short to be a Show Bus id is still listed, with no id kept.
+    Check(Stagewatch.Integrations.PlayoutWire.ParseBeacon("""{"t":"patterns","v":1,"id":"ab12","name":"FOH","machine":"FOH desk","web":9696,"wire":9697,"role":"desk","caps":["video.clock","video.seek"],"proto":1}"""u8.ToArray(), "10.0.0.9") is { Name: "FOH desk", WirePort: 9697, Kind: "patterns", Id: "", Role: "desk", FromHello: true }
+          && Stagewatch.Integrations.PlayoutWire.ParseBeacon("""{"t":"main","v":1,"wire":9697}"""u8.ToArray(), "x") is null,
           "patterns: the show network's hello on 9928 is understood");
     foreach (var (pargs, text, n) in new[] { (new[] { "play" }, "play", 0), (new[] { "pause" }, "pause", 0), (new[] { "stop" }, "stop", 0), (new[] { "seek", "1:23" }, "seek", 83), (new[] { "seek", "45" }, "seek", 45) })
         Check(ShowCommandParser.TryParse("patterns", pargs.ToList(), out var pc, out _) && pc.Text == text && (int)pc.Number == n, $"patterns: '{string.Join(' ', pargs)}' parses");
     Check(!ShowCommandParser.TryParse("patterns", new List<string> { "seek", "soon" }, out _, out _), "patterns: seek needs a time");
-
-    var listener2 = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
-    listener2.Start();
-    var port2 = ((System.Net.IPEndPoint)listener2.LocalEndpoint).Port;
-    var heard2 = new System.Collections.Concurrent.ConcurrentQueue<string>();
-    new Thread(() =>
-    {
-        try
-        {
-            var c = listener2.AcceptTcpClient();
-            var st = c.GetStream();
-            var w = new StreamWriter(st) { AutoFlush = true, NewLine = "\n" };
-            w.WriteLine("""STATE {"video":{"file":"reel.mp4","position":10,"length":60,"playing":true,"positionMs":10000,"lengthMs":60000,"remainingMs":50000,"paused":false,"rate":1,"seq":3}}""");
-            var r = new StreamReader(st);
-            for (var l = r.ReadLine(); l is not null; l = r.ReadLine()) { heard2.Enqueue(l); w.WriteLine(l.StartsWith("PING") ? "OK pong" : "OK"); }
-        }
-        catch (IOException) { } catch (System.Net.Sockets.SocketException) { } catch (ObjectDisposedException) { }
-    }) { IsBackground = true }.Start();
-    using (var link2 = new Stagewatch.Integrations.PatternsLink("127.0.0.1", port2, ""))
-    {
-        link2.Start();
-        Check(WaitFor(() => link2.Connected && link2.Video is { Transport: true }), "patterns: a Round 86 desk connects");
-        Check(link2.Pause() is null && link2.Play() is null && link2.StopClip() is null && link2.Seek(42) is null && link2.Seek(500) is { } tooFar && tooFar.Contains("only"),
-              "patterns: transport commands accepted (seek past the end refused here)");
-        Check(WaitFor(() => heard2.Contains("VIDEO PAUSE") && heard2.Contains("VIDEO PLAY") && heard2.Contains("VIDEO STOP") && heard2.Contains("VIDEO SEEK 42")),
-              $"patterns: VIDEO PAUSE / PLAY / STOP / SEEK 42 on the wire ({string.Join(" | ", heard2)})");
-        Check(!heard2.Any(l => l.Trim().Equals("STOP", StringComparison.OrdinalIgnoreCase)), "patterns: VIDEO STOP, never a bare STOP");
-    }
-    listener2.Stop();
 }
 
 // ---------------------------------------------------------------- ALL GO (cues spanning departments)
@@ -1421,7 +1352,8 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
     Check(stormed && faults.Contain(new InvalidOperationException("later"), t0.AddMinutes(5)), "faults: a storm ends the process (for the watchdog), a later one is contained again");
 
     // Crash-safe files: the old whole file is kept; a damaged file falls back to it.
-    var dir = Path.Combine(Path.GetTempPath(), "sw-atomic-" + Guid.NewGuid().ToString("N")[..8]);
+    using var atomicDir = Scratch.Folder("atomic", make: false);   // the first write makes its folder
+    var dir = atomicDir.Path;
     var f = Path.Combine(dir, "x.json");
     AtomicFile.Write(f, "{\"a\":1}", AtomicFile.IsJson);
     AtomicFile.Write(f, "{\"a\":2}", AtomicFile.IsJson);
@@ -1431,6 +1363,7 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
     Check(File.ReadAllText(f + ".bak") == "{\"a\":1}", "files: a torn file never replaces a good backup");
     File.WriteAllText(f, "garbage");
     Check(AtomicFile.ReadWithBackup(f, AtomicFile.IsJson, out var fromBak) == "{\"a\":1}" && fromBak, "files: a damaged file reads its backup");
+    OwnerOnlyFiles.Run(Check);
     var sp = Path.Combine(dir, "settings.json");
     using (var st = new SettingsStore(sp)) { st.Update(x => x.RundownName = "Gala"); st.SaveNow(); st.Update(x => x.RundownName = "Gala 2"); st.SaveNow(); }
     File.WriteAllText(sp, "{ torn");
@@ -1439,7 +1372,6 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
     File.Delete(sp);
     using (var st3 = new SettingsStore(sp))
         Check(st3.Settings.RundownName == "Main" && !SettingsStore.LoadedFromBackup, "settings: a deleted settings file is a fresh start, not the old backup");
-    try { Directory.Delete(dir, true); } catch { }
 
     // GO latency ring.
     var go = new GoLatency();
@@ -1451,7 +1383,8 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
 
 // ---------------------------------------------------------------- Checkpoint order (review 2026-10-11)
 {
-    var spath = Path.Combine(Path.GetTempPath(), "sw-session-" + Guid.NewGuid().ToString("N")[..8] + ".json");
+    using var sessionFile = Scratch.File("session", ".json");   // with its second copy, spath + "2"
+    var spath = sessionFile.Path;
     var store = new SessionStore(spath);
     var now = DateTime.UtcNow;
     SessionState Live(long seq, string title) => new() { Sequence = seq, SavedAtUtc = now, Title = title, RundownActive = true, CurrentItem = 0,
@@ -1464,7 +1397,6 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
     store2.Save(Live(5, "newer"));
     store2.Save(Live(4, "older"));
     Check(store2.LoadRecoverable(now)?.Title == "newer", "session: the newest capture wins whatever order the saves land in");
-    try { File.Delete(spath); File.Delete(spath + "2"); } catch { }
 }
 
 // ---------------------------------------------------------------- Panel layout (draggable panels)
@@ -1502,11 +1434,11 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
     Check(bad.Order.SequenceEqual(PanelLayout.Default) && bad.Floating.Count == 0 && bad.SideWidth == PanelLayout.DefaultSideWidth, "panels: reset puts everything back");
 
     // Old settings files have no panels section.
-    var ppath = Path.Combine(Path.GetTempPath(), "sw-panels-" + Guid.NewGuid().ToString("N")[..8] + ".json");
+    using var panelsFile = Scratch.File("panels", ".json");   // with the .bak the store keeps beside it
+    var ppath = panelsFile.Path;
     File.WriteAllText(ppath, "{\"schemaVersion\":1,\"panels\":null}");
     using (var pstore = new SettingsStore(ppath))
         Check(pstore.Settings.Panels is { Order.Count: 6 }, "panels: an old settings file gets the default layout");
-    try { File.Delete(ppath); } catch { }
 }
 
 // ---------------------------------------------------------------- Narrower contracts (architecture review)
@@ -1533,7 +1465,8 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
     Check(frozen[0] == 1, "contracts: EquatableArray keeps its own copy");
 
     // Settings: other threads read a snapshot, never the live object.
-    var spath = Path.Combine(Path.GetTempPath(), "sw-snap-" + Guid.NewGuid().ToString("N")[..8] + ".json");
+    using var snapFile = Scratch.File("snap", ".json");
+    var spath = snapFile.Path;
     using (var store = new SettingsStore(spath))
     {
         store.Update(s => s.Triggers.Clear());
@@ -1550,7 +1483,6 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
         reader.Wait();
         Check(errors == 0, $"contracts: background readers never see a list mid-edit ({errors} errors)");
     }
-    try { File.Delete(spath); } catch { }
 
     // Narrow consumers depend on narrow contracts.
     Check(typeof(OscServer).GetConstructors().Single().GetParameters()[0].ParameterType == typeof(IShowCommands), "contracts: OSC needs only commands and frames");
@@ -1626,13 +1558,13 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
     Check(ShowReport.Build("Show", day1, legacy, null, ShowClock.Local, t0).Rows.Single().ActualSeconds == 90, "identity: old journals still report by position");
 
     // Identities survive the file.
-    var jpath = Path.Combine(Path.GetTempPath(), "sw-ident-" + Guid.NewGuid().ToString("N")[..6] + ".jsonl");
+    using var identFile = Scratch.File("ident", ".jsonl");
+    var jpath = identFile.Path;
     var onDisk = new ShowJournal(jpath) { Identify = _ => new JournalIdentity("rDay1", "talkA", "x9") };
     onDisk.Add(t0, JournalKind.ItemStart, 0);
     onDisk.DisposeAsync().AsTask().Wait();
     var readBack = ShowJournal.Load(jpath).Single();
     Check(readBack is { RundownId: "rDay1", ItemId: "talkA", Execution: "x9" } && File.ReadAllText(jpath).Contains("\"ii\":\"talkA\""), "identity: written to and read from the journal file");
-    File.Delete(jpath);
 
     // Stable ids are assigned once and kept.
     var unnamed = new Rundown { Id = "", Items = { new RundownItem { Title = "x" } } };
@@ -1765,9 +1697,9 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
     settings.Rundown.GroupTargets["Morning"] = 3600;
     settings.Rundown.SheetUrl = "https://example.com/day1.csv";
     settings.OtherRundowns.Add(new NamedRundown { Name = "Day 2", Rundown = new Rundown { Items = { new RundownItem { Title = "Keynote", DurationSeconds = 1800 } } } });
-    var file = Path.Combine(Path.GetTempPath(), "sw-multi-" + Guid.NewGuid().ToString("N")[..6] + ShowFile.Extension);
-    try
+    using (var multiFile = Scratch.File("multi", ShowFile.Extension))
     {
+        var file = multiFile.Path;
         ShowFile.FromSettings(settings, "Summit").Save(file);
         var target = new AppSettings();
         ShowFile.Load(file).ApplyTo(target);
@@ -1781,7 +1713,6 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
         ShowFile.Load(file).ApplyTo(dup);
         Check(dup.OtherRundowns.Count == 0, "show files: a running order can't share the live one's name");
     }
-    finally { try { File.Delete(file); } catch { } }
     var copy = settings.Rundown.Clone();
     copy.Items[0].Title = "Changed";
     copy.GroupTargets["Morning"] = 1;
@@ -2110,6 +2041,27 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
     Check(pushed.StartsWith("SNAPSHOT ") && pushed.Contains("04:59"), "companion: pushed frame, no CONFIG when unchanged");
     bridge.Snapshots.Publish(new ShowSnapshot { Text = "04:58", Seconds = 298, ConfigVersion = 2 });
     Check((await Line()).StartsWith("CONFIG ") && (await Line()).Contains("04:58"), "companion: CONFIG re-sent on config change");
+    // The two writers to one subscriber, ordered by hand: the hub's worker is held inside its push of 04:57 (config 3, read on the
+    // worker), 04:56 is published behind it, and the reader answers SNAPSHOT while the push waits. The answer carries the moved
+    // config before the newest frame; the held push and the one behind it then add nothing, so the next line is the next frame.
+    using (var hold = new ManualResetEventSlim())
+    {
+        bridge.ConfigHeld.Reset();
+        bridge.HoldNextConfigRead = hold;
+        bridge.Snapshots.Publish(new ShowSnapshot { Text = "04:57", Seconds = 297, ConfigVersion = 3 });
+        var held = bridge.ConfigHeld.Wait(TimeSpan.FromSeconds(5));
+        bridge.Snapshots.Publish(new ShowSnapshot { Text = "04:56", Seconds = 296, ConfigVersion = 3 });
+        await writer.WriteLineAsync("SNAPSHOT");
+        var answered = new List<string>();
+        for (int i = 0; i < 5 && !(answered.LastOrDefault() ?? "").StartsWith("SNAPSHOT "); i++) answered.Add(await Line());
+        hold.Set();
+        Check(held && answered.Count == 2 && answered[0].StartsWith("CONFIG ") && answered[1].Contains("\"text\":\"04:56\""),
+            "companion: an answer carries the config the newest frame moved to (" + string.Join(" | ", answered.Select(l => l.Split(' ')[0])) + ")");
+        bridge.Snapshots.Publish(new ShowSnapshot { Text = "04:55", Seconds = 295, ConfigVersion = 3 });
+        var next = await Line();
+        Check(next.StartsWith("SNAPSHOT ") && next.Contains("\"text\":\"04:55\""),
+            "companion: a push no newer than the answer adds nothing, no older frame after a newer (" + (next.Length > 60 ? next[..60] : next) + ")");
+    }
 
     await writer.WriteLineAsync("PING 42");
     Check((await LineStarting("PONG")) == "PONG 42", "companion: PING token echoed");
@@ -2122,16 +2074,46 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
     Check((await LineStarting("OK @n1")) is { } receiptLine && receiptLine.StartsWith("OK @n1 accepted"), "companion: an @id command gets its receipt");
     await writer.WriteLineAsync("@n2 BOGUSVERB");
     Check((await LineStarting("ERROR @n2")) is not null, "companion: an @id command that fails says so with its id");
+    // 13.12.6 on Companion TCP: an id of 13.12.1's shape is kept for this address — run once, a repeat answered from the record, RECEIPTS
+    // reading it; an id of another shape (the module's c<n>, which restarts with its process) runs every time, as it always did.
+    int Nexts() { lock (bridge.Commands) return bridge.Commands.Count(c => c.Kind == ShowCommandKind.Next); }
+    var nextsBefore = Nexts();
+    await writer.WriteLineAsync("@s1-0a1b2c3d NEXT");
+    var ranOnce = await LineStarting("OK @s1-0a1b2c3d");
+    await writer.WriteLineAsync("@s1-0a1b2c3d NEXT");
+    var repeated = await LineStarting("OK @s1-0a1b2c3d");
+    await writer.WriteLineAsync("@rq1 RECEIPTS s1-0a1b2c3d s2-0a1b2c3d");
+    var asked = await LineStarting("OK @rq1");
+    await writer.WriteLineAsync("@c9 NEXT");
+    await LineStarting("OK @c9");
+    await writer.WriteLineAsync("@c9 NEXT");
+    var unshaped = await LineStarting("OK @c9");
+    await writer.WriteLineAsync("RECEIPTS s1-0a1b2c3d");
+    var noId = await LineStarting("ERROR");
+    await writer.WriteLineAsync("@rq2 RECEIPTS");
+    var none = await LineStarting("ERROR @rq2");
+    Check(ranOnce.StartsWith("OK @s1-0a1b2c3d accepted", StringComparison.Ordinal)
+          && repeated == "OK @s1-0a1b2c3d {\"ok\":true,\"stage\":\"accepted\",\"effect\":\"\",\"error\":null,\"refs\":{},\"repeat\":true}"
+          && asked.StartsWith("OK @rq1 {\"inst\":\"", StringComparison.Ordinal)
+          && asked.EndsWith("\"receipts\":{\"s1-0a1b2c3d\":{\"ok\":true,\"stage\":\"accepted\",\"effect\":\"\",\"error\":null,\"refs\":{}},\"s2-0a1b2c3d\":\"unknown\"}}", StringComparison.Ordinal)
+          && unshaped.StartsWith("OK @c9 accepted", StringComparison.Ordinal) && Nexts() - nextsBefore == 3
+          && noId == "ERROR " + Stagewatch.Companion.CompanionServer.ReceiptsNeedId && none == "ERROR @rq2 " + ReceiptRecord.AskWords,
+        $"companion: a shaped id runs once and its repeat is answered from the record, RECEIPTS reads it (unknown for an id never sent), a c<n> id runs "
+        + $"every time, and RECEIPTS with no id or no ids is refused ({ranOnce} | {repeated} | {asked} | {Nexts() - nextsBefore} runs)");
     lock (bridge.Commands) bridge.Commands.Clear();   // the routing check below counts only its own verbs
 
+    int messagesBefore;
+    lock (bridge.Messages) messagesBefore = bridge.Messages.Count;
     foreach (var cmd in new[] { "START", "NEXT", "GOTO 3 start", "BLACKOUT toggle", "NUDGE -30", "TOGGLE", "SET 05:00", "MODE countup", "MESSAGE \"Say \\\"hi\\\"\" warn slow" })
         await writer.WriteLineAsync(cmd);
-    await Task.Delay(300);
-    var kinds = bridge.Commands.Select(c => c.Kind).ToList();
-    Check(kinds.SequenceEqual(new[] { ShowCommandKind.Start, ShowCommandKind.Next, ShowCommandKind.GoTo, ShowCommandKind.Blackout,
+    // One reader runs a client's lines in order, so the MESSAGE, last, has landed only once every verb before it has.
+    var routed = await PlayoutLinkTests.Until(() => { lock (bridge.Messages) return bridge.Messages.Count > messagesBefore; });
+    List<ShowCommandKind> kinds;
+    lock (bridge.Commands) kinds = bridge.Commands.Select(c => c.Kind).ToList();
+    Check(routed && kinds.SequenceEqual(new[] { ShowCommandKind.Start, ShowCommandKind.Next, ShowCommandKind.GoTo, ShowCommandKind.Blackout,
         ShowCommandKind.Nudge, ShowCommandKind.Toggle, ShowCommandKind.SetDuration, ShowCommandKind.Mode }), "companion: verbs route through Execute (" + string.Join(",", kinds) + ")");
-    Check(bridge.Messages.LastOrDefault() == ("Say \"hi\"", MessageUrgency.Warning, FlashRate.Slow), "companion: quoted message");
-    Check(bridge.Commands.First(c => c.Kind == ShowCommandKind.GoTo) is { Number: 3, Flag: true }, "companion: GOTO args");
+    lock (bridge.Messages) Check(bridge.Messages.LastOrDefault() == ("Say \"hi\"", MessageUrgency.Warning, FlashRate.Slow), "companion: quoted message");
+    lock (bridge.Commands) Check(bridge.Commands.First(c => c.Kind == ShowCommandKind.GoTo) is { Number: 3, Flag: true }, "companion: GOTO args");
 
     await writer.WriteLineAsync("FROBNICATE");
     Check((await LineStarting("ERROR")).Contains("unknown command"), "companion: unknown verb → ERROR");
@@ -2171,15 +2153,60 @@ foreach (var line in new[] { "SCREEN RELOAD", "SCREEN DISCONNECT Lobby TV", "UND
 // ---------------------------------------------------------------- 2.0 systems
 V2Tests.Run(Check);
 ShowWorkflowTests.Run(Check);
+WindowTests.Run(Check);
+await WindowTests.RunWeb(Check);
+WindowGrantTests.Run(Check);
+WindowLightTests.Run(Check);
+await WindowGrantTests.RunWeb(Check);
+await WindowGrantTests.RunClear(Check);
+PlayoutTests.Run(Check);
+await PlayoutLinkTests.Run(Check);
+await PlayoutTlsTests.Run(Check);
+await PlayoutDirectorTests.Run(Check);
+await PlayoutCueTests.Run(Check);
+PlayoutDeskTests.Run(Check);
+await ReceiptTests.Run(Check);
 SupervisorTests.Run(Check);
 SupervisorTests.Holding(Check);
 await IntegrationTests.Run(Check);
 await WebV2Tests.Run(Check);
+NodeTests.Run(Check);
+VerbTableTests.Run(Check);
+DeskRulesTests.Run(Check);
+DeskTests.Run(Check);
+await CopilotPlanTests.Run(Check);
+PeerLinesTests.Run(Check);
+ReportTests.Run(Check);
+NetworkPreflightTests.Run(Check);
+await DeskWireTests.Run(Check);
+await DeckDoorTests.Run(Check);
+McpTargetTests.Run(Check);
 await ShowBusTests.Run(Check);
+await HelloTests.Run(Check);
+await BusCarrierProbeTests.Run(Check);
+ShowBusSpecTests.Run(Check);
+NodesDocTests.Run(Check);
+await InteropDocTests.Run(Check);
+await ShowBusCopiesTests.Run(Check);
+PeerLinkVectors.Run(Check);
+await PeerLinkScenarios.Run(Check);
 await CompanionV2Tests.Run(Check);
+CompanionV2Tests.ModuleLines(Check);
+await CompanionV2Tests.ModuleWindowLines(Check);
+await CompanionV2Tests.StuckDoors(Check);
+await PlayoutGateTests.Run(Check);
+await TriggerAuthTests.Run(Check);
 if (args.Contains("--powerpoint")) await PowerPointLiveTest.Run(Check);
+ScratchTests.Run(Check);
 
+// The fence: every temporary folder and file this run made is gone (its last check, counted with the rest).
+var temp = Scratch.End(Check);
 Console.WriteLine($"\n{passes} passed, {failures} failed");
+foreach (var line in temp) Console.WriteLine(line);
+if (Bench.WindowsOnlyNotRun is { Count: > 0 } windowsOnly)
+    Console.WriteLine($"{windowsOnly.Count} Windows-only check(s) not run on {System.Runtime.InteropServices.RuntimeInformation.OSDescription} (the Windows job runs them): {string.Join("; ", windowsOnly)}");
+if (Bench.LinuxBenchNotRun is { Count: > 0 } linuxBench)
+    Console.WriteLine($"{linuxBench.Count} Linux bench check(s) not run on {System.Runtime.InteropServices.RuntimeInformation.OSDescription} (the Linux job runs them): {string.Join("; ", linuxBench)}");
 return failures == 0 ? 0 : 1;
 
 // ---------------------------------------------------------------- helpers
@@ -2219,15 +2246,46 @@ static async Task<List<OscMessage>> ReceiveOsc(UdpClient u)
 sealed class FakeBridge : Stagewatch.Companion.ICompanionBridge
 {
     public bool Allowed { get; set; }
-    public SnapshotHub Snapshots { get; } = new();
+    public SnapshotHub Snapshots { get; init; } = new();
+    /// <summary>The host's served rule (IShowControl.ServedStuck), as a test plays it; null for the hub's own word.</summary>
+    public Func<bool>? Stuck { get; init; }
+    public bool ServedStuck => Stuck?.Invoke() ?? Snapshots.FrameStale;
     public List<ShowCommand> Commands { get; } = new();
     public List<(string, MessageUrgency, FlashRate)> Messages { get; } = new();
     public TimerEngine Engine { get; } = new();
     public AppSettings Settings { get; } = new();
     public bool CompanionAllowed => Allowed;
+    /// <summary>The playout gate's list (Settings → Remote → May drive other show apps), as a test sets it.</summary>
+    public volatile IReadOnlyList<IPAddress> From = Array.Empty<IPAddress>();
+    public IReadOnlyList<IPAddress> PlayoutFrom => From;
     public void Execute(ShowCommand command) { lock (Commands) Commands.Add(command); }
-    public RemoteConfig GetRemoteConfig() => new(
-        new[] { (1, "One", 60) }, Array.Empty<(string, string, MessageUrgency, FlashRate)>(), new[] { ("Opening", (string?)null, 300) });
+    /// <summary>
+    /// What a receipted command comes to, as a test plays the host (a desk asking the operator for a deck's grant, say); null, or a hook
+    /// that answers null, for the default: heard and accepted.
+    /// </summary>
+    public Func<ShowCommand, string, Task<CommandReceipt>?>? Receipts { get; set; }
+    public Task<CommandReceipt> ExecuteWithReceiptAsync(ShowCommand command, string id, TimeSpan timeout)
+    {
+        Execute(command);
+        return Receipts?.Invoke(command, id) ?? Task.FromResult(CommandReceipt.Accepted(id));
+    }
+    /// <summary>The apps the config lists (a desk's peers), as a test sets them; null for a host that keeps no desk.</summary>
+    public IReadOnlyList<(string Id, string Name, string Kind)>? Peers { get; set; }
+    /// <summary>
+    /// A gate the next config read waits on (a test holds the hub's worker inside a push with it); <see cref="ConfigHeld"/> is set once
+    /// that read is waiting. Only one read takes the gate, so every later read, the reader's answers among them, goes straight through.
+    /// </summary>
+    public ManualResetEventSlim? HoldNextConfigRead;
+    public ManualResetEventSlim ConfigHeld { get; } = new();
+    public RemoteConfig GetRemoteConfig()
+    {
+        if (Interlocked.Exchange(ref HoldNextConfigRead, null) is { } gate)
+        {
+            ConfigHeld.Set();
+            gate.Wait(TimeSpan.FromSeconds(10));
+        }
+        return new(new[] { (1, "One", 60) }, Array.Empty<(string, string, MessageUrgency, FlashRate)>(), new[] { ("Opening", (string?)null, 300) }, Peers: Peers);
+    }
     public void LoadPreset(int slot, bool autoStart) { }
     public void SetMessage(string text, MessageUrgency urgency, FlashRate flash) { lock (Messages) Messages.Add((text, urgency, flash)); }
     public void SetFlash(FlashRate rate) { }

@@ -17,22 +17,34 @@ public sealed partial class MainViewModel
     {
         _customCss = Settings.Remote.CustomCss ?? "";
         _viewCode = (Settings.Remote.ViewCode ?? "").Trim();
+        _playoutFrom = PlayoutGate.Addresses(Settings.Remote.PlayoutFrom);
         _layouts = Settings.Remote.Layouts.ToDictionary(l => l.Name, ScreenLayouts.ToJson, StringComparer.OrdinalIgnoreCase);
-        _apiKeys = Settings.Remote.ApiKeys.Select(k => new ApiKey { Id = k.Id, Name = k.Name, Scope = k.Scope, Hash = k.Hash, Hint = k.Hint, CreatedUtc = k.CreatedUtc }).ToArray();
+        CopyApiKeys();
+        _nodes.Keep(_apiKeys);   // a revoked key speaks for nothing; a pair saved on a key is put back
+        _sightings.Keep(_apiKeys);   // a revoked key's seen-in-clear mark goes with it; a mark saved on a key is put back
         _screenNames = new Dictionary<string, string>(Settings.Remote.ScreenNames, StringComparer.OrdinalIgnoreCase);
         _screenPresets = Settings.Remote.ScreenPresets
             .Where(p => ScreenPreset.ValidName(p.Name) && ScreenPreset.ValidPath(p.Path))
             .Select(p => (p.Name, p.Path)).ToList();
+        _web?.CredentialsChanged();   // a revoked key, a moved binding or a new PIN reaches the sockets already open, at once
     }
 
     private volatile IReadOnlyList<ApiKey> _apiKeys = Array.Empty<ApiKey>();
     public IReadOnlyList<ApiKey> ApiKeys => _apiKeys;
+
+    /// <summary>The keys as saved, copied whole for other threads (the web server's key checks). Show thread.</summary>
+    private void CopyApiKeys()
+        => _apiKeys = Settings.Remote.ApiKeys.Select(k => new ApiKey { Id = k.Id, Name = k.Name, Scope = k.Scope, Hash = k.Hash, Hint = k.Hint, CreatedUtc = k.CreatedUtc, Node = k.Node, NodeKind = k.NodeKind, ClearSeen = k.ClearSeen, ClearFrom = k.ClearFrom }).ToArray();
 
     /// <summary>When a key was last used (this session), for the Settings list.</summary>
     public DateTime? ApiKeyLastUsed(string id) => _web?.KeyLastUsed(id);
 
     private volatile string _viewCode = "";
     public string? ViewCode => _viewCode;
+
+    /// <summary>Settings → Remote → May drive other show apps, parsed whole for the servers' threads (the playout gate's list).</summary>
+    private volatile IReadOnlyList<System.Net.IPAddress> _playoutFrom = Array.Empty<System.Net.IPAddress>();
+    public IReadOnlyList<System.Net.IPAddress> PlayoutFrom => _playoutFrom;
     private volatile string _customCss = "";
     public string CustomCss => _customCss;
 
@@ -43,8 +55,11 @@ public sealed partial class MainViewModel
 
     IReadOnlyList<(string Name, string Path)> IShowScreens.ScreenPresets => _screenPresets;
 
-    /// <summary>Connected screens (empty when the web server is off).</summary>
+    /// <summary>Connected screens: browsers and claims (empty when the web server is off).</summary>
     public IReadOnlyList<ScreenInfo> ListScreens() => _web?.ListScreens() ?? Array.Empty<ScreenInfo>();
+
+    /// <summary>Show apps following over /ws, never screens (empty when the web server is off).</summary>
+    public IReadOnlyList<NodeLinkFact> ListNodes() => _web?.ListNodes() ?? Array.Empty<NodeLinkFact>();
 
     public bool ScreensAvailable => _web is not null;
 
@@ -81,7 +96,48 @@ public sealed partial class MainViewModel
         return secret;
     }
 
-    /// <summary>Revoke an API key: the next request with it is refused.</summary>
+    /// <summary>
+    /// The operator lets a node key speak for a node (Settings → Remote "Let it speak for…", or "Let a key speak for this
+    /// node…" on a Show network row): the id moves off any key that had it, the key's old node is freed, the pair is saved
+    /// at once (a restart keeps it), the links already open on /ws hear their new verdict, and the journal says what moved.
+    /// An empty kind is left to the node's own first words; this Stagewatch's own id is refused. Keys are never managed over
+    /// the wire. Show thread.
+    /// </summary>
+    public (bool Ok, string Words) RebindApiKey(string keyId, string kind, string id)
+    {
+        var (bound, error) = _nodes.Rebind(keyId, kind, id, _nodeId);
+        if (bound is not { } b)
+        {
+            StatusLine = $"Not changed: {error}.";
+            return (false, StatusLine);
+        }
+        SaveBindings();
+        RefreshScreenCopies();   // the open sockets are checked again with the new binding
+        var words = KeyBindingWords.JournalLine(b, ApiKeyName);
+        StatusLine = words;
+        return (true, words);
+    }
+
+    /// <summary>
+    /// A key's words in Settings → Remote: the node it speaks for (or "no node yet") and what it was last refused for, "" for other
+    /// scopes; then, for a key of any scope seen in clear from another machine (13.6.9), from where, when, and "replace this key".
+    /// </summary>
+    public string ApiKeyBindingLine(string keyId)
+    {
+        if (Settings.Remote.ApiKeys.FirstOrDefault(k => k.Id == keyId) is not { } key) return "";
+        var now = DateTime.UtcNow;
+        var parts = new[] { KeyBindingWords.KeyLine(key, _nodes.NodeOf(keyId), _nodes.LastRefused(keyId), now), KeyBindingWords.ClearLine(_sightings.Of(keyId), now) };
+        return string.Join(" · ", parts.Where(p => p.Length > 0));
+    }
+
+    /// <summary>
+    /// The nodes Settings' "Let it speak for…" offers a key: the node it was last refused for, then the show network's rows
+    /// and every node refused this session (<see cref="KeyBindingWords.NodeChoices"/>).
+    /// </summary>
+    public IReadOnlyList<NodeChoice> ApiKeyNodeChoices(string keyId)
+        => KeyBindingWords.NodeChoices(keyId, _nodes, _network, _nodes.RefusedSince(DateTime.MinValue, _nodeId), _nodeId, ApiKeyName, DateTime.UtcNow);
+
+    /// <summary>Revoke an API key: the next request with it is refused, and a socket it opened drops to the public frame at once.</summary>
     public void RevokeApiKey(string id)
     {
         var name = Settings.Remote.ApiKeys.FirstOrDefault(k => k.Id == id)?.Name;
@@ -100,49 +156,14 @@ public sealed partial class MainViewModel
     public string? ResolveScreenTarget(string target)
         => ScreenPreset.ValidPath(target) ? target : ScreenPresetPath(target);
 
-    /// <summary>The <c>screen …</c> command (from here, Companion, HTTP, OSC, triggers or the AI copilot).</summary>
+    /// <summary>
+    /// The <c>screen …</c> command (from here, Companion, HTTP, OSC, triggers or the AI copilot): browsers only, in
+    /// <see cref="ScreenDirector"/>'s fixed order; a show app named by its id or its name is refused as one.
+    /// </summary>
     private void ApplyScreenCommand(ScreenArgs args)
     {
-        var (action, arg, who) = (args.Action, args.Argument, args.Who);
-        if (_web is null) { Refuse("Screens: turn on Settings → Remote first"); return; }
-        var screens = _web.ListScreens();
-
-        if (action == "name")
-        {
-            var target = screens.FirstOrDefault(s => s.Id.Equals(who, StringComparison.OrdinalIgnoreCase));
-            if (target is null && !Screens.ValidId(who)) { Refuse($"Screens: no screen with id {who}"); return; }
-            RenameScreen(target?.Id ?? who, arg);
-            StatusLine = arg.Length > 0 ? $"Screen {who} is now \"{arg}\"" : $"Screen {who}: name cleared";
-            return;
-        }
-
-        var hits = Screens.Match(screens, who);
-        if (hits.Count == 0) { Refuse($"Screens: nothing matches \"{who}\""); return; }
-        switch (action)
-        {
-            case "identify":
-                _web.Identify(hits.Select(h => h.Id));
-                StatusLine = $"Identifying {Count(hits.Count)}";
-                break;
-            case "reload":
-                _web.Reload(hits.Select(h => h.Id));
-                StatusLine = $"Reloading {Count(hits.Count)}";
-                break;
-            case "disconnect":
-                _web.Disconnect(hits.Select(h => h.Id));
-                StatusLine = $"Disconnected {Count(hits.Count)}";
-                break;
-            case "go":
-                if (ResolveScreenTarget(arg) is not { } path) { Refuse($"Screens: no saved setup called \"{arg}\""); return; }
-                _web.Redirect(hits.Select(h => h.Id), path);
-                StatusLine = $"Sent {Count(hits.Count)} to {arg}";
-                break;
-            case "save":
-                SaveScreenPreset(arg, hits[0].Page);
-                StatusLine = $"Saved \"{arg}\" = {hits[0].Page}";
-                break;
-        }
-
-        static string Count(int n) => n == 1 ? "1 screen" : $"{n} screens";
+        var (ok, words) = ScreenDirector.Run(args, _web, PeerNameOf, RenameScreen, SaveScreenPreset, ResolveScreenTarget);
+        if (ok) StatusLine = words;
+        else Refuse(words);
     }
 }

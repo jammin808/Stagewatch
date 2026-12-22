@@ -190,7 +190,7 @@
                             </Border>
                             <Button help:ContextHelp.Tip="patterns-last10" Content="Last 10 s" Command="{Binding PatternsLast10Command}" FontSize="12" Padding="8,2" MinHeight="0" MinWidth="0" Margin="0,0,6,0"
                                     Visibility="{Binding PatternsCanJump, Converter={StaticResource BoolToVis}}"
-                                    ToolTip="Patterns: jump the clip on air to its last 10 seconds (its end and whatever follows still play). Command: patterns end 10" />
+                                    ToolTip="Jump the clip feeding the VT to its last 10 seconds, over its own playout link (its end and whatever follows still play). Right-click for the clip's other entries. Command: playout &lt;link&gt; end 10" />
                             <Border help:ContextHelp.Tip="chip-curfew" Visibility="{Binding HardOutLine, Converter={StaticResource NonEmptyToVis}}">
                                 <Border.Style>
                                     <Style TargetType="Border" BasedOn="{StaticResource Chip}">
@@ -688,9 +688,29 @@
                 <TabItem Header="Producer" x:Name="TabProducer">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0">
                         <StackPanel Margin="4,0,4,4">
-                            <!-- SHOW NETWORK: the other show apps this Stagewatch hears (Show Bus), their light and headline. No AI needed. -->
-                            <StackPanel Visibility="{Binding ShowNetworkLine, Converter={StaticResource NonEmptyToVis}}" Margin="0,0,0,12">
+                            <!-- SHOW NETWORK: whether this Stagewatch's hello is out, then the other show apps it hears (Show Bus), their light and headline. No AI needed. -->
+                            <StackPanel Visibility="{Binding HelloLine, Converter={StaticResource NonEmptyToVis}}" Margin="0,0,0,12">
                                 <TextBlock Text="SHOW NETWORK" FontWeight="Bold" Opacity="0.7" />
+                                <!-- The hello's first line: said on the network, on this PC only, not said and why. Amber, in words, once every target failed for three beats or another machine says this Stagewatch's id. -->
+                                <TextBlock help:ContextHelp.Tip="show-hello" Text="{Binding HelloLine}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" Background="Transparent">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HelloLineWarns}" Value="True"><Setter Property="Foreground" Value="{StaticResource NeonAmberBrush}" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <!-- The network's counts (apps heard, red ones, keys refused, rows apart, ids two machines say), then the room's verdict:
+                                     ready for doors, ready with rows to look at, or not ready and why. Its tooltip lists every row of the preflight, each
+                                     light as a shape and a word; Copy the preflight is this button and the line's right-click entry, the same code. -->
+                                <DockPanel Visibility="{Binding ShowNetworkLine, Converter={StaticResource NonEmptyToVis}}" Margin="0,2,0,0">
+                                    <Button x:Name="CopyPreflightButton" DockPanel.Dock="Right" Content="Copy the preflight" Click="OnCopyPreflight" FontSize="11" Padding="6,1" Margin="8,0,0,0"
+                                            VerticalAlignment="Top" help:ContextHelp.Tip="network-ready" />
+                                    <TextBlock x:Name="ShowNetworkLineText" help:ContextHelp.Tip="network-ready" Text="{Binding ShowNetworkLine}" ToolTip="{Binding PreflightTip}"
+                                               ToolTipService.ShowDuration="60000" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}" Background="Transparent" />
+                                </DockPanel>
                                 <ItemsControl ItemsSource="{Binding PeerRows}" Margin="0,6,0,0">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -698,7 +718,13 @@
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" />
                                                     <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
+                                                <!-- The row's door: this button opens the row's right-click menu itself — Send a line to it…, its quick verbs,
+                                                     Its verbs…, Copy its headline, then the key entries — so the two never differ. Resting on it says why no line can
+                                                     go now, when none can. -->
+                                                <Button Grid.Column="2" Content="&#x2026;" Click="OnPeerMore" VerticalAlignment="Top" FontSize="12" Padding="8,0" MinHeight="0" MinWidth="0" Margin="8,0,0,0"
+                                                        ToolTip="{Binding DoorTip}" AutomationProperties.Name="Send it a line, its verbs, more" />
                                                 <Ellipse Width="10" Height="10" Margin="0,4,8,0" VerticalAlignment="Top">
                                                     <Ellipse.Style>
                                                         <Style TargetType="Ellipse">
@@ -712,10 +738,29 @@
                                                     </Ellipse.Style>
                                                 </Ellipse>
                                                 <StackPanel Grid.Column="1">
-                                                    <TextBlock FontSize="13" TextTrimming="CharacterEllipsis"><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Kind, Mode=OneWay}" Foreground="{StaticResource TextMutedBrush}" /></TextBlock>
+                                                    <!-- The mark is what proves its id (✓ its own key, △ the operator's credential, ○ unverified): a shape, never colour alone. -->
+                                                    <TextBlock FontSize="13" TextTrimming="CharacterEllipsis"><Run Text="{Binding Mark, Mode=OneWay}" FontWeight="Bold" ToolTip="{Binding MarkTip, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Kind, Mode=OneWay}" Foreground="{StaticResource TextMutedBrush}" /></TextBlock>
                                                     <TextBlock Text="{Binding Headline}" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+                                                    <!-- How it reaches this Stagewatch: its /ws link and the credential that proves it, or how its context came. -->
+                                                    <TextBlock Text="{Binding LinkLine}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" ToolTip="{Binding MarkTip}"
+                                                               Visibility="{Binding LinkLine, Converter={StaticResource NonEmptyToVis}}" />
                                                     <TextBlock Text="{Binding Problems}" FontSize="12" Foreground="{StaticResource NeonAmberBrush}" TextWrapping="Wrap"
                                                                Visibility="{Binding Problems, Converter={StaticResource NonEmptyToVis}}" />
+                                                    <!-- Where the last line a person sent it from this desk stands: sent, collected, ran, refused or not delivered, in the desk's words. -->
+                                                    <TextBlock Text="{Binding LastSent}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap"
+                                                               Visibility="{Binding LastSent, Converter={StaticResource NonEmptyToVis}}" />
+                                                    <!-- A key two apps shared: why it was refused for this one, and one press to give it a key of its own (also on right-click). -->
+                                                    <TextBlock Text="{Binding KeyNote}" FontSize="12" Foreground="{StaticResource NeonAmberBrush}" TextWrapping="Wrap"
+                                                               Visibility="{Binding KeyNote, Converter={StaticResource NonEmptyToVis}}" />
+                                                    <Button Content="{Binding MakeKeyLabel}" HorizontalAlignment="Left" FontSize="12" Padding="8,2" MinHeight="0" MinWidth="0" Margin="0,4,0,0"
+                                                            Command="{Binding DataContext.MakeKeyForPeerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                            Visibility="{Binding MakeKeyLabel, Converter={StaticResource NonEmptyToVis}}" />
+                                                    <!-- A playout link's certificate of this node waits for a person: why, and the entry its right-click menu has too. A changed
+                                                         one opens an empty box for at least 8 hex typed from the node's own screen; one pinned first is one press. -->
+                                                    <TextBlock Text="{Binding CertNote}" FontSize="12" Foreground="{StaticResource NeonAmberBrush}" TextWrapping="Wrap"
+                                                               Visibility="{Binding CertNote, Converter={StaticResource NonEmptyToVis}}" />
+                                                    <Button Content="{Binding TrustLabel}" HorizontalAlignment="Left" FontSize="12" Padding="8,2" MinHeight="0" MinWidth="0" Margin="0,4,0,0"
+                                                            Click="OnTrustCertificate" Visibility="{Binding TrustLabel, Converter={StaticResource NonEmptyToVis}}" />
                                                 </StackPanel>
                                             </Grid>
                                         </DataTemplate>

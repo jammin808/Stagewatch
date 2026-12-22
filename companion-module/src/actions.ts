@@ -1,6 +1,7 @@
 import type { CompanionActionDefinitions, CompanionOptionValues, DropdownChoice } from '@companion-module/base'
 import { quote } from './connection.js'
-import { adviceCommand, formatShort, itemAdjust, latestOpenFor, liveQuestion, newestUnanswered, resolveItem } from './state.js'
+import { adviceCommand, formatShort, itemAdjust, latestOpenFor, liveQuestion, newestUnanswered, playoutOffered, resolveItem } from './state.js'
+import { deskNext, type DeskAccess, type PeerInfo, type PlayoutLinkInfo, type Snapshot } from './state.js'
 import type ModuleInstance from './main.js'
 
 const URGENCY_CHOICES: DropdownChoice[] = [
@@ -15,9 +16,220 @@ const FLASH_CHOICES: DropdownChoice[] = [
 ]
 
 const str = (v: unknown, fallback = ''): string => (v === undefined || v === null ? fallback : String(v)).trim()
+
+/** A window name as Stagewatch reads it (one word: letters, digits, - and _), "all" when empty, null when not a name. */
+export const windowName = (v: string): string | null => {
+	const t = v.trim()
+	if (t === '') return 'all'
+	return /^[A-Za-z0-9_-]{1,40}$/.test(t) ? t : null
+}
 const num = (v: unknown, fallback = 0): number => {
 	const n = Number(v)
 	return Number.isFinite(n) ? n : fallback
+}
+
+/** Stagewatch's playout actions: a first word that is one of these is an action, never a link (PlayoutRules.Actions). */
+export const PLAYOUT_ACTION_WORDS = ['end', 'restart', 'play', 'pause', 'stop', 'seek', 'cue', 'go']
+/** The word after a link that trusts its certificate — a person's choice on the desk only, never a button's. */
+const TRUST_WORD = 'trust'
+/** Names no playout link takes: the other integrations' context slugs and the assistant's (PlayoutRules.Reserved). */
+export const PLAYOUT_RESERVED = ['powerpoint', 'presenter-pcs', 'vmix', 'speech', 'time-server', 'ltc', 'ltc-in', 'cue-lights', 'triggers', 'rooms', 'assistant']
+
+/**
+ * A playout link's name as Stagewatch reads it: "" when empty (no link named: Stagewatch takes the only link switched on, else — for the clip on air — the link feeding the VT), the
+ * name in lower case, or null when it can't name a link — so a press never sends a word Stagewatch would read as an action
+ * (`PLAYOUT go pause` is a GO of a cue called pause, not a pause of a link called go).
+ */
+export const playoutLinkName = (v: string): string | null => {
+	const t = v.trim().toLowerCase()
+	if (t === '') return ''
+	if (!/^[a-z0-9][a-z0-9-]{0,23}$/.test(t)) return null
+	return PLAYOUT_ACTION_WORDS.includes(t) || t === TRUST_WORD || PLAYOUT_RESERVED.includes(t) ? null : t
+}
+
+/** A playlist, item or cue for a playout line: 1–64 characters, none a control character; quoted when it holds a space or a quote. */
+export const playoutWord = (v: string): string | null => {
+	const t = v.trim()
+	if (t.length < 1 || t.length > 64 || /[\u0000-\u001f\u007f-\u009f]/.test(t)) return null
+	return /[\s"\\]/.test(t) ? quote(t) : t
+}
+
+const LINK_WORDS = 'a playout link is named with 1 to 24 of a-z, 0-9 and -, never an action word, trust or another integration\'s name'
+
+/** `PLAYOUT [<link>] end|restart|play|pause|stop|seek …` for the clip on air, or why not (nothing is sent). */
+export function playoutTransportLine(link: string, what: string, seconds: number, at: string): { line: string } | { error: string } {
+	const name = playoutLinkName(link)
+	if (name === null) return { error: `Playout: "${link.trim()}" — ${LINK_WORDS}` }
+	const head = name ? `PLAYOUT ${name}` : 'PLAYOUT'
+	switch (what) {
+		case 'restart':
+		case 'play':
+		case 'pause':
+		case 'stop':
+			return { line: `${head} ${what}` }
+		case 'end': {
+			const n = Math.trunc(seconds)
+			return n >= 1 && n <= 3600 ? { line: `${head} end ${n}` } : { error: 'Playout: the clip jumps to its last 1–3600 seconds' }
+		}
+		case 'seek': {
+			const t = at.trim()
+			return /^(\d{1,2}:)?\d{1,2}:\d{2}$|^\d{1,5}$/.test(t) ? { line: `${head} seek ${t}` } : { error: `Playout seek: "${t}" is not a time (use m:ss)` }
+		}
+		default:
+			return { error: `Playout: "${what}" is not play, pause, stop, restart, end or seek` }
+	}
+}
+
+/**
+ * `PLAYOUT [<link>] cue|go …`: on a PlayMap node a playlist and its item (GO with no item plays the playlist's next one, as the
+ * node's STATE names it); on a Patterns desk one cue, in the item field. `together` (GO only) starts every link's GO at one
+ * instant where each one's clock allows. Which the link is, and so which words fit, is Stagewatch's to check: it refuses a line
+ * that does not fit its peer, with the words, and the log shows them.
+ */
+export function playoutStartLine(action: 'cue' | 'go', link: string, playlist: string, item: string, together: boolean): { line: string } | { error: string } {
+	const name = playoutLinkName(link)
+	if (name === null) return { error: `Playout: "${link.trim()}" — ${LINK_WORDS}` }
+	const words: string[] = []
+	for (const [v, what] of [
+		[playlist, 'playlist'],
+		[item, 'item or cue'],
+	] as const) {
+		if (v.trim() === '') continue
+		const w = playoutWord(v)
+		if (w === null) return { error: `Playout ${action === 'go' ? 'GO' : 'cue'}: the ${what} is 1–64 characters with no control character` }
+		words.push(w)
+	}
+	if (words.length === 0) return { error: action === 'cue' ? 'Playout cue: name a playlist and its item (PlayMap) or a cue (Patterns)' : 'Playout GO: name a playlist (PlayMap) or a cue (Patterns)' }
+	if (action === 'cue' && together) return { error: 'Playout cue: together is for a GO' }
+	// The word together, last, asks for a GO together: a playlist or item of that name can't be the last word.
+	if (action === 'go' && /^"?together"?$/i.test(words[words.length - 1])) return { error: 'Playout GO: a playlist or item called "together" can\'t be named from a button — the word asks for a GO together' }
+	const head = name ? `PLAYOUT ${name}` : 'PLAYOUT'
+	return { line: `${head} ${action} ${words.join(' ')}${together ? ' together' : ''}` }
+}
+
+/** A Show Bus id as Stagewatch reads one (NodeBindings.ValidId): 1–40 of letters, digits, - and _. */
+export const SHOW_BUS_ID = /^[A-Za-z0-9_-]{1,40}$/
+
+/** The longest show app's name a window line takes (ScreenWindows.MaxAppName): a longer one is named by its id. */
+export const MAX_APP_NAME = 60
+
+/**
+ * A show app as a window line names it: its Show Bus id bare (1–40 of letters, digits, - and _), any other name quoted — the whole of
+ * it is the app, as Stagewatch reads the words after the window — or null when it is empty, longer than Stagewatch takes, or holds a
+ * control character.
+ */
+export function showAppWord(v: string): string | null {
+	const t = v.trim()
+	if (t.length < 1 || t.length > MAX_APP_NAME || /[\u0000-\u001f\u007f-\u009f]/.test(t)) return null
+	return SHOW_BUS_ID.test(t) ? t : quote(t)
+}
+
+/**
+ * `WINDOW GRANT <window> <app id>` or `WINDOW WITHDRAW <window|all> [<app>]`, or why not (nothing is sent). A grant names one window
+ * and one show app by its Show Bus id, never every window: Stagewatch asks the operator for it on the desk, and the approved grant finds
+ * its app by id alone. A withdraw names its window, or every window when it is empty, and its app (id or name) only when one is given.
+ * Whether the app is heard, may show a window, or already holds it is Stagewatch's to say, in the receipt the log shows.
+ */
+export function windowGrantLine(what: string, window: string, app: string): { line: string } | { error: string } {
+	const who = windowName(window)
+	if (who === null) return { error: 'Windows: a window name uses letters, digits, - and _' }
+	if (what !== 'grant' && what !== 'withdraw') return { error: `Windows: "${what}" is not grant or withdraw` }
+	const named = app.trim()
+	const word = named === '' ? '' : showAppWord(named)
+	if (word === null) return { error: `Windows: a show app is named by its Show Bus id or its name, at most ${MAX_APP_NAME} characters with no control character` }
+	if (what === 'grant') {
+		if (who.toLowerCase() === 'all') return { error: 'Windows: grant one window at a time — name it' }
+		if (word === '') return { error: 'Windows: a grant names the show app — its Show Bus id' }
+		// A button proves no person, so Stagewatch asks the operator for the grant; the approved grant finds its app by id alone.
+		if (!SHOW_BUS_ID.test(named)) return { error: 'Windows: a grant from a button names the show app by its Show Bus id' }
+		return { line: `WINDOW GRANT ${who} ${word}` }
+	}
+	return { line: word === '' ? `WINDOW WITHDRAW ${who}` : `WINDOW WITHDRAW ${who} ${word}` }
+}
+
+/** The longest line Stagewatch's desk takes (Show Bus §11, LineFence.MaxChars): a longer one is refused, never cut. */
+export const MAX_PEER_LINE = 2048
+
+/** The longest reason a rejection keeps (ProposalDesk.MaxReason). */
+export const MAX_REASON = 400
+
+/** How long a high proposal's first press stays armed for the second, which approves it (cross-app proposals D12). */
+export const HIGH_PRESS_MS = 3000
+
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/
+
+/**
+ * `PEER <app id> "<line>"` — one line another show app lists, sent born approved as this deck's — or why not (nothing is sent): no
+ * app chosen, an app that is no Show Bus id, no line, a line over MAX_PEER_LINE characters or one holding a control character.
+ * Whether the app lists the line, collects, or proves its verbs is Stagewatch's to say, in the receipt the log shows.
+ */
+export function peerLine(app: string, line: string): { line: string } | { error: string } {
+	const id = app.trim()
+	if (id === '') return { error: 'Peer: choose the show app' }
+	if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) return { error: 'Peer: a show app is named by its Show Bus id' }
+	const text = line.trim()
+	if (text === '') return { error: 'Peer: type the line the app is to run' }
+	if (text.length > MAX_PEER_LINE) return { error: `Peer: a line is at most ${MAX_PEER_LINE} characters` }
+	if (CONTROL.test(text)) return { error: 'Peer: a line holds no control characters' }
+	return { line: `PEER ${id} ${quote(text)}` }
+}
+
+/** A window grant's line as Stagewatch's grammar reads it: `window grant <window> <app>`, any case. */
+const GRANT_LINE = /^\s*window\s+grant\s/i
+
+/**
+ * What a press of desk_approve does with the oldest proposal waiting (`desk_next_id`): approves one that is not high
+ * (`DESK APPROVE <id>`); for a high one, the first press arms it and says so, and a second press within HIGH_PRESS_MS of the first,
+ * while the same proposal is still the oldest, sends `DESK APPROVE <id> HIGH` — a high proposal is approved by its id and the word,
+ * never as "next". Nothing waiting is said, and nothing is sent; nor is a window grant waiting, which Stagewatch takes only from a
+ * person who proved it (at its desk, or over HTTP or a WebSocket with the PIN or a control key) — a deck proves nobody, so its press
+ * would be refused (Show Bus 12.4). A deck may still reject one.
+ */
+export function deskApprove(
+	s: Snapshot | null,
+	armed: { id: string; at: number } | null,
+	now: number,
+): { line: string } | { arm: { id: string; at: number }; note: string } | { error: string } {
+	const next = deskNext(s)
+	if (!next) return { error: 'Desk: nothing is waiting for a decision' }
+	if (GRANT_LINE.test(next.line))
+		return {
+			error: `Desk: ${next.id.split('-')[0]} is a window grant (${next.line}) — a person approves it at Stagewatch's desk, or over HTTP or a WebSocket with the PIN; a deck proves nobody`,
+		}
+	if (next.risk !== 'high') return { line: `DESK APPROVE ${next.id}` }
+	if (armed && armed.id === next.id && now - armed.at >= 0 && now - armed.at <= HIGH_PRESS_MS) return { line: `DESK APPROVE ${next.id} HIGH` }
+	const short = next.id.split('-')[0]
+	return { arm: { id: next.id, at: now }, note: `Desk: ${short} is high (${next.line}) — press again within ${HIGH_PRESS_MS / 1000} s to approve it` }
+}
+
+/** `DESK REJECT <id> ["<why>"]` for the oldest proposal waiting, or why not: nothing waiting, or a reason too long or with a control character. */
+export function deskReject(s: Snapshot | null, why: string): { line: string } | { error: string } {
+	const next = deskNext(s)
+	if (!next) return { error: 'Desk: nothing is waiting for a decision' }
+	const reason = why.trim()
+	if (reason.length > MAX_REASON) return { error: `Desk: a reason is at most ${MAX_REASON} characters` }
+	if (CONTROL.test(reason)) return { error: 'Desk: a reason holds no control characters' }
+	return { line: reason === '' ? `DESK REJECT ${next.id}` : `DESK REJECT ${next.id} ${quote(reason)}` }
+}
+
+/**
+ * Why Stagewatch would refuse this deck a person's line now, by its own `ACCESS` line (`what`: a peer line, a desk decision or a
+ * window grant), or null: allowed, or Stagewatch has not said (a Stagewatch before 2.22, or before the first frame), which is
+ * Stagewatch's to answer.
+ */
+export function accessRefuses(access: DeskAccess | null, what: 'peer' | 'desk' | 'grant'): string | null {
+	if (!access || access[what]) return null
+	return `Stagewatch takes no ${what === 'grant' ? 'window grant' : what === 'desk' ? 'desk decision' : 'peer line'} from this deck: ${access.why || 'its address is not listed'}`
+}
+
+/** The peer dropdown: the config's show apps by their names and kinds, each sent by its Show Bus id. */
+export function peerChoices(peers: PeerInfo[] | undefined): DropdownChoice[] {
+	return (peers ?? []).map((p) => ({ id: p.id, label: p.kind ? `${p.name} (${p.kind})` : p.name }))
+}
+
+/** The link dropdown: none named first (Stagewatch picks: the only link, else for the clip on air the VT's), then the config's links by their peers' names. */
+export function playoutLinkChoices(links: PlayoutLinkInfo[] | undefined, none: string): DropdownChoice[] {
+	return [{ id: '', label: none }, ...(links ?? []).map((l) => ({ id: l.name, label: l.label && l.label !== l.name ? `${l.name} — ${l.label}` : l.name }))]
 }
 
 export function UpdateActions(self: ModuleInstance): void {
@@ -40,6 +252,18 @@ export function UpdateActions(self: ModuleInstance): void {
 	)
 
 	const send = (line: string): void => self.sendCommand(line)
+	/** A line that drives another app's air: sent with a request id, so its answer reaches the log and `playout_answer`. */
+	const playout = (line: string): void => self.sendPlayout(line)
+	const built = (r: { line: string } | { error: string }): void => {
+		if ('error' in r) {
+			self.log('warn', r.error)
+			return
+		}
+		playout(r.line)
+	}
+	const linkChoices = playoutLinkChoices(cfg.playoutLinks, 'None named: the only link, else the one feeding the VT')
+	const startLinkChoices = playoutLinkChoices(cfg.playoutLinks, 'None named: the only link')
+	const LINK_TIP = 'A playout link set up in Stagewatch (Settings → Integrations), or its name typed. From another PC the press also needs that PC\'s address in Stagewatch\'s Settings → Remote → May drive other show apps.'
 
 	const actions: CompanionActionDefinitions = {
 		// ---- transport
@@ -367,10 +591,11 @@ export function UpdateActions(self: ModuleInstance): void {
 		},
 		screen_go: {
 			name: 'Screens: send to a page or saved setup',
-			description: 'Switch browser screens to another page (e.g. /audience) or a setup saved in Stagewatch → Screens.',
+			description:
+				'Switch browser screens to another page (e.g. /audience) or a setup saved in Stagewatch → Screens. Empty = all browser screens; show apps (Patterns, PlayMap, AGMessage) and unproven claims are never included.',
 			options: [
 				{ type: 'textinput', id: 'target', label: 'Setup name or page (/viewer?cue=0)', default: 'lobby', useVariables: true },
-				{ type: 'textinput', id: 'who', label: 'Screen name or id (empty = all screens)', default: '', useVariables: true },
+				{ type: 'textinput', id: 'who', label: 'Screen name or id (empty = all browser screens)', default: '', useVariables: true },
 			],
 			callback: (ev) => {
 				const target = str(ev.options.target).trim()
@@ -383,8 +608,9 @@ export function UpdateActions(self: ModuleInstance): void {
 		},
 		screen_identify: {
 			name: 'Screens: identify',
-			description: 'Show each screen\'s name full screen for 6 seconds, so you can find it in the room.',
-			options: [{ type: 'textinput', id: 'who', label: 'Screen name or id (empty = all screens)', default: '', useVariables: true }],
+			description:
+				'Show each screen\'s name full screen for 6 seconds, so you can find it in the room. Empty = all browser screens; show apps and unproven claims are never included.',
+			options: [{ type: 'textinput', id: 'who', label: 'Screen name or id (empty = all browser screens)', default: '', useVariables: true }],
 			callback: (ev) => send(`SCREEN IDENTIFY ${str(ev.options.who).trim()}`.trim()),
 		},
 
@@ -751,15 +977,169 @@ export function UpdateActions(self: ModuleInstance): void {
 		// ---- 2.10: screens, undo, end of show, loops
 		screen_reload: {
 			name: 'Screens: reload',
-			description: 'Reload the page on one screen (name or id) or every screen — e.g. after changing custom CSS.',
-			options: [{ type: 'textinput', id: 'who', label: 'Screen name or id (empty = all screens)', default: '', useVariables: true }],
+			description:
+				'Reload the page on one screen (name or id) or every browser screen — e.g. after changing custom CSS. Show apps and unproven claims are never included.',
+			options: [{ type: 'textinput', id: 'who', label: 'Screen name or id (empty = all browser screens)', default: '', useVariables: true }],
 			callback: (ev) => send(`SCREEN RELOAD ${str(ev.options.who).trim()}`.trim()),
 		},
 		screen_disconnect: {
 			name: 'Screens: disconnect',
-			description: 'Take a screen off Stagewatch (it shows "disconnected by the operator" and stays off until reloaded on the device).',
-			options: [{ type: 'textinput', id: 'who', label: 'Screen name or id (empty = all screens)', default: '', useVariables: true }],
+			description:
+				'Take a screen off Stagewatch (it shows "disconnected by the operator" and stays off until reloaded on the device). Empty = all browser screens; show apps and unproven claims are never included (revoking a show app\'s key is the wall).',
+			options: [{ type: 'textinput', id: 'who', label: 'Screen name or id (empty = all browser screens)', default: '', useVariables: true }],
 			callback: (ev) => send(`SCREEN DISCONNECT ${str(ev.options.who).trim()}`.trim()),
+		},
+		// ---- 2.17: windows Stagewatch controls (each at an address of its own, /w/<token>)
+		window_show: {
+			name: 'Windows: show a page',
+			description:
+				'Put a page on a window Stagewatch controls (or cue it behind the holding page, ready for Release). A page such as /clock, a saved setup, holding or black.',
+			options: [
+				{ type: 'textinput', id: 'window', label: 'Window name (empty = all windows)', default: 'lobby', useVariables: true },
+				{ type: 'textinput', id: 'content', label: 'Page, setup, holding or black', default: '/clock', useVariables: true },
+				{
+					type: 'dropdown',
+					id: 'how',
+					label: 'How',
+					default: 'show',
+					choices: [
+						{ id: 'show', label: 'Show it now' },
+						{ id: 'cue', label: 'Cue it behind the holding page' },
+					],
+				},
+			],
+			callback: (ev) => {
+				const who = windowName(str(ev.options.window))
+				const content = str(ev.options.content)
+				if (who === null) return self.log('warn', 'Windows: a window name uses letters, digits, - and _')
+				if (!/^([A-Za-z0-9_-]{1,40}|\/[^\s]{0,399})$/.test(content)) return self.log('warn', `Windows: "${content}" is not a page, a setup, holding or black`)
+				send(`WINDOW ${str(ev.options.how, 'show') === 'cue' ? 'CUE' : 'SHOW'} ${who} ${content}`)
+			},
+		},
+		window_hold: {
+			name: 'Windows: holding page',
+			description: 'The holding page on a window (the page stays loaded underneath, so Release is instant): plain, toggled, with words, or with a holding image.',
+			options: [
+				{ type: 'textinput', id: 'window', label: 'Window name (empty = all windows)', default: '', useVariables: true },
+				{
+					type: 'dropdown',
+					id: 'how',
+					label: 'Holding page',
+					default: 'on',
+					choices: [
+						{ id: 'on', label: 'On' },
+						{ id: 'toggle', label: 'Toggle' },
+						{ id: 'text', label: 'On, with these words' },
+						{ id: 'image', label: 'On, with this holding image (number or name)' },
+					],
+				},
+				{ type: 'textinput', id: 'value', label: 'Words or image', default: '', useVariables: true },
+			],
+			callback: (ev) => {
+				const who = windowName(str(ev.options.window))
+				if (who === null) return self.log('warn', 'Windows: a window name uses letters, digits, - and _')
+				const how = str(ev.options.how, 'on')
+				const value = str(ev.options.value)
+				if (how === 'toggle') return send(`WINDOW HOLD ${who} TOGGLE`)
+				if (how === 'text') return send(`WINDOW HOLD ${who} TEXT ${quote(value)}`)
+				if (how === 'image') return value ? send(`WINDOW HOLD ${who} IMAGE ${quote(value)}`) : self.log('warn', 'Windows: name the holding image')
+				send(`WINDOW HOLD ${who}`)
+			},
+		},
+		window_release: {
+			name: 'Windows: release the holding page',
+			description: 'Back from the holding page to the page (shown at once: it was loaded underneath).',
+			options: [{ type: 'textinput', id: 'window', label: 'Window name (empty = all windows)', default: '', useVariables: true }],
+			callback: (ev) => {
+				const who = windowName(str(ev.options.window))
+				if (who === null) return self.log('warn', 'Windows: a window name uses letters, digits, - and _')
+				send(`WINDOW RELEASE ${who}`)
+			},
+		},
+		window_identify: {
+			name: 'Windows: identify',
+			description: 'Show each window\'s name on it for 6 seconds.',
+			options: [{ type: 'textinput', id: 'window', label: 'Window name (empty = all windows)', default: '', useVariables: true }],
+			callback: (ev) => {
+				const who = windowName(str(ev.options.window))
+				if (who === null) return self.log('warn', 'Windows: a window name uses letters, digits, - and _')
+				send(`WINDOW IDENTIFY ${who}`)
+			},
+		},
+		// ---- 2.22: a window granted to a show app (Show Bus 12.4); every press goes with a request id, so Stagewatch's answer is in the log
+		window_grant: {
+			name: 'Windows: grant to a show app, or withdraw',
+			description:
+				"Ask for one window to be granted to a show app on the show network (a Patterns desk shows it as a page, a PlayMap node draws it), or withdraw a window's grants. A grant is a person's act and a button proves no person, so Stagewatch puts the grant on its desk for the operator to approve: the log says it waits, then what the operator decided. Name the app by its Show Bus id. A withdraw runs from here, and Stagewatch's answer is in the log too.",
+			options: [
+				{
+					type: 'dropdown',
+					id: 'what',
+					label: 'Grant or withdraw',
+					default: 'withdraw',
+					choices: [
+						{ id: 'grant', label: 'Grant (one window, one app)' },
+						{ id: 'withdraw', label: 'Withdraw' },
+					],
+				},
+				{ type: 'textinput', id: 'window', label: 'Window name (empty = all windows, for a withdraw only)', default: 'lobby', useVariables: true },
+				{ type: 'textinput', id: 'app', label: 'Show app: its Show Bus id (a withdraw also takes its name; empty = every app, for a withdraw only)', default: '', useVariables: true },
+			],
+			callback: (ev) => {
+				const r = windowGrantLine(str(ev.options.what, 'withdraw'), str(ev.options.window), str(ev.options.app))
+				if ('error' in r) return self.log('warn', r.error)
+				const shut = r.line.startsWith('WINDOW GRANT ') ? accessRefuses(self.access ?? null, 'grant') : null
+				if (shut) return self.log('warn', shut)
+				self.sendWithReceipt(r.line)
+			},
+		},
+		// ---- 2.22: a person's lines from a deck (Show Bus §11), this PC or an address Stagewatch lists; Stagewatch's answer is in the log
+		peer_line: {
+			name: 'Show apps: send a line to another app',
+			description:
+				"Sends one line another show app lists (PlayMap, Patterns, AGMessage) through Stagewatch's desk, approved by this press. Stagewatch sends only a line the app's verified verbs list, while the app collects; its answer — and the app's — is in the log. Taken only from Stagewatch's own PC or an address listed in Settings → Remote → May drive other show apps.",
+			options: [
+				{ type: 'dropdown', id: 'app', label: 'Show app', default: peerChoices(cfg.peers)[0]?.id ?? '', choices: peerChoices(cfg.peers), allowCustom: true },
+				{ type: 'textinput', id: 'line', label: "Line, in the app's own words (e.g. PLAYLIST CUE \"Main show\" #3)", default: '', useVariables: true },
+			],
+			callback: (ev) => {
+				const shut = accessRefuses(self.access ?? null, 'peer')
+				if (shut) return self.log('warn', shut)
+				const r = peerLine(str(ev.options.app), str(ev.options.line))
+				if ('error' in r) return self.log('warn', r.error)
+				self.sendWithReceipt(r.line)
+			},
+		},
+		desk_approve: {
+			name: 'Desk: approve the oldest proposal',
+			description:
+				'Approves the proposal $(stagewatch:desk_next_id) names, the oldest waiting on Stagewatch\'s desk. A high one takes a second press within 3 s, which approves it by its id with HIGH. Stagewatch\'s answer is in the log.',
+			options: [],
+			callback: () => {
+				const shut = accessRefuses(self.access ?? null, 'desk')
+				if (shut) return self.log('warn', shut)
+				const r = deskApprove(self.snapshot, self.deskArmed ?? null, Date.now())
+				if ('error' in r) return self.log('warn', r.error)
+				if ('arm' in r) {
+					self.deskArmed = r.arm
+					return self.log('info', r.note)
+				}
+				self.deskArmed = null
+				self.sendWithReceipt(r.line)
+			},
+		},
+		desk_reject: {
+			name: 'Desk: reject the oldest proposal',
+			description: "Rejects the proposal $(stagewatch:desk_next_id) names, the oldest waiting on Stagewatch's desk, with an optional reason for its journal. Stagewatch's answer is in the log.",
+			options: [{ type: 'textinput', id: 'why', label: 'Reason (optional)', default: '', useVariables: true }],
+			callback: (ev) => {
+				const shut = accessRefuses(self.access ?? null, 'desk')
+				if (shut) return self.log('warn', shut)
+				const r = deskReject(self.snapshot, str(ev.options.why))
+				if ('error' in r) return self.log('warn', r.error)
+				self.deskArmed = null
+				self.sendWithReceipt(r.line)
+			},
 		},
 		live_undo: {
 			name: 'Undo the last live edit',
@@ -812,15 +1192,16 @@ export function UpdateActions(self: ModuleInstance): void {
 		// ---- 2.10: Patterns video (Stagewatch forwards these to Patterns over its wire)
 		patterns_end: {
 			name: 'Patterns: clip to its last seconds',
-			description: 'The clip on air in Patterns jumps to its last N seconds (default 10); its end and whatever follows still play. Needs Settings → Integrations → Patterns in Stagewatch.',
+			description:
+				"The clip on air in Patterns jumps to its last N seconds (default 10); its end and whatever follows still play. Goes over Stagewatch's playout link called patterns (else its only link); Patterns' answer is in the log and $(stagewatch:playout_answer).",
 			options: [{ type: 'number', id: 'seconds', label: 'Seconds before the end', default: 10, min: 1, max: 3600 }],
-			callback: (ev) => send(`PATTERNS END ${Math.min(3600, Math.max(1, Math.trunc(num(ev.options.seconds, 10))))}`),
+			callback: (ev) => playout(`PATTERNS END ${Math.min(3600, Math.max(1, Math.trunc(num(ev.options.seconds, 10))))}`),
 		},
 		patterns_restart: {
 			name: 'Patterns: restart the clip',
 			description: 'The clip on air in Patterns plays again from the start.',
 			options: [],
-			callback: () => send('PATTERNS RESTART'),
+			callback: () => playout('PATTERNS RESTART'),
 		},
 		patterns_transport: {
 			name: 'Patterns: play / pause / stop the clip',
@@ -840,7 +1221,7 @@ export function UpdateActions(self: ModuleInstance): void {
 			],
 			callback: (ev) => {
 				const what = str(ev.options.what, 'pause')
-				if (what === 'play' || what === 'pause' || what === 'stop') send(`PATTERNS ${what.toUpperCase()}`)
+				if (what === 'play' || what === 'pause' || what === 'stop') playout(`PATTERNS ${what.toUpperCase()}`)
 			},
 		},
 		patterns_seek: {
@@ -853,7 +1234,7 @@ export function UpdateActions(self: ModuleInstance): void {
 					self.log('warn', `Patterns seek: "${at}" is not a time (use m:ss)`)
 					return
 				}
-				send(`PATTERNS SEEK ${at}`)
+				playout(`PATTERNS SEEK ${at}`)
 			},
 		},
 
@@ -890,6 +1271,59 @@ export function UpdateActions(self: ModuleInstance): void {
 				if (c) send(c)
 			},
 		},
+	}
+
+	// ---- 2.20: playout links (Patterns desks and PlayMap nodes), under the licence that runs them
+	if (playoutOffered(cfg, self.configHeard)) {
+		actions.playout_transport = {
+			name: 'Playout: the clip on air (play, pause, stop, restart, last seconds, seek)',
+			description:
+				"The clip on air on one of Stagewatch's playout links — a Patterns desk or a PlayMap node — or, with none named, on the only link switched on, else the one feeding the VT. What Stagewatch and the peer answer is in this connection's log and $(stagewatch:playout_answer): a Patterns playlist item's pause, say, is refused in Patterns' own words.",
+			options: [
+				{ type: 'dropdown', id: 'link', label: 'Link', default: '', choices: linkChoices, allowCustom: true, tooltip: LINK_TIP },
+				{
+					type: 'dropdown',
+					id: 'what',
+					label: 'Action',
+					default: 'pause',
+					disableAutoExpression: true,
+					choices: [
+						{ id: 'play', label: 'Play on' },
+						{ id: 'pause', label: 'Pause' },
+						{ id: 'stop', label: 'Stop (back to the top, held)' },
+						{ id: 'restart', label: 'Restart from the top' },
+						{ id: 'end', label: 'Jump to its last seconds' },
+						{ id: 'seek', label: 'Move to a point' },
+					],
+				},
+				{ type: 'number', id: 'seconds', label: 'Seconds before the end', default: 10, min: 1, max: 3600, isVisibleExpression: "$(options:what) == 'end'" },
+				{ type: 'textinput', id: 'at', label: 'Point in the clip (m:ss or seconds)', default: '0:00', useVariables: true, isVisibleExpression: "$(options:what) == 'seek'" },
+			],
+			callback: (ev) => built(playoutTransportLine(str(ev.options.link), str(ev.options.what, 'pause'), num(ev.options.seconds, 10), str(ev.options.at))),
+		}
+		actions.playout_go = {
+			name: 'Playout: GO (a PlayMap playlist item or a Patterns cue)',
+			description:
+				"Starts something new on a playout link's air: on a PlayMap node a playlist's item (its next one when the item is empty), on a Patterns desk a cue (in the item field, playlist empty; Patterns' own standby decides). Together starts the GOs of every link asked together at one instant, where each clock allows. With two links, name one. The peer's answer is in the log and $(stagewatch:playout_answer).",
+			options: [
+				{ type: 'dropdown', id: 'link', label: 'Link', default: '', choices: startLinkChoices, allowCustom: true, tooltip: LINK_TIP },
+				{ type: 'textinput', id: 'playlist', label: 'Playlist (PlayMap; empty for a Patterns cue)', default: '', useVariables: true },
+				{ type: 'textinput', id: 'item', label: "Item (PlayMap; empty = the playlist's next) or cue (Patterns)", default: '', useVariables: true },
+				{ type: 'checkbox', id: 'together', label: 'Together (at one instant with the other links asked together)', default: false },
+			],
+			callback: (ev) => built(playoutStartLine('go', str(ev.options.link), str(ev.options.playlist), str(ev.options.item), ev.options.together === true)),
+		}
+		actions.playout_cue = {
+			name: 'Playout: cue (a PlayMap playlist item, or a Patterns cue to standby)',
+			description:
+				"Readies the next thing on a playout link: on a PlayMap node a playlist's item, cued only while that playlist is idle (a cued item shows its first frame on air); on a Patterns desk its own standby moves to the cue. The peer's answer is in the log and $(stagewatch:playout_answer).",
+			options: [
+				{ type: 'dropdown', id: 'link', label: 'Link', default: '', choices: startLinkChoices, allowCustom: true, tooltip: LINK_TIP },
+				{ type: 'textinput', id: 'playlist', label: 'Playlist (PlayMap; empty for a Patterns cue)', default: '', useVariables: true },
+				{ type: 'textinput', id: 'item', label: 'Item (PlayMap) or cue (Patterns)', default: '', useVariables: true },
+			],
+			callback: (ev) => built(playoutStartLine('cue', str(ev.options.link), str(ev.options.playlist), str(ev.options.item), false)),
+		}
 	}
 	self.setActionDefinitions(actions)
 }

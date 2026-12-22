@@ -42,6 +42,7 @@ public sealed partial class MainViewModel
         Line("GO latency", GoLatencyLine);
         Line("Garbage collector", System.Runtime.GCSettings.LatencyMode + (System.Runtime.GCSettings.IsServerGC ? ", server" : ", workstation"));
         if (SettingsStore.LoadedFromBackup) Line("Settings", "the settings file was damaged at start — the last good copy (.bak) was loaded");
+        foreach (var note in _store.Notes) Line("Settings", note);
         Line("Memory", $"{Process.GetCurrentProcess().WorkingSet64 / (1024 * 1024)} MB");
         Line(".NET", RuntimeInformation.FrameworkDescription);
         Line("Windows", RuntimeInformation.OSDescription + " " + RuntimeInformation.OSArchitecture);
@@ -66,9 +67,16 @@ public sealed partial class MainViewModel
         Line("Blackout", Blackout);
 
         Section("Connections");
-        Line("Companion server", _companion.IsRunning ? $"listening on {_companion.Port}" : "off");
-        Line("Web remote", _web is null ? "off" : $"listening on {_web.Port}, {_web.ConnectedClients} browser(s)");
+        Line("Companion server", _companion.IsRunning ? $"listening on {_companion.Port}, {_companion.MessagesRejected} rejected" : "off");
+        Line("Web remote", _web is null ? "off" : $"listening on {_web.Port}, {_web.Census().Describe()}");
+        // Read from what this run's certificate read left, never a read of its own.
+        Line("Certificate", !_certificateTried ? "not read yet this run"
+            : _certificate is { } cert ? "SHA-256 " + TlsPins.Shown(TlsPins.Fingerprint(cert.RawData), 32) + " …, until "
+                                         + cert.NotAfter.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture)
+                                         + (_certificateNote is { } said ? " — " + said.Text : "")
+            : "none — " + (_certificateProblem ?? "HTTPS is off"));
         Line("OSC", _osc is null ? "off" : $"listening on {_osc.Port}, {_osc.MessagesReceived} received, {_osc.MessagesRejected} rejected");
+        Line("May drive other show apps", "this PC" + (_playoutFrom.Count == 0 ? "" : ", " + string.Join(", ", _playoutFrom)) + "; playout over HTTP, WebSocket and MCP also with the PIN or a key; peer and desk over HTTP and WebSocket with the PIN or a control key, never MCP");
         Line("LAN addresses", string.Join(", ", LanAddresses()));
 
         Section("Audio");

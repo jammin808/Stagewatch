@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Globalization;
 using System.Collections.Concurrent;
 using System.Net.Http;
 using System.Text;
@@ -66,17 +67,18 @@ public sealed class SlidesAgent : IDisposable
         _targets = targets;
         if (deckSource is null) _ppt.Start();
         _deck = deckSource ?? (() => _ppt.Value);
-        _beacon = new SlidesBeacon(() =>
-        {
-            var d = _deck();
-            return new SlidesBeacon.Hello("agent", 1, _id, _name(), Environment.MachineName, 0, d is { Slide: > 0 }, new[] { "slides" });
-        }, beaconPort);
+        var inst = ShowBusHello.NewInst();   // one per agent start: two agents saying one id are a conflict (Show Bus §2)
+        _beacon = new SlidesBeacon(() => ShowBusHello.Agent(_id, inst, _name(), Environment.MachineName, _deck() is { Slide: > 0 },
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()), beaconPort);
         _ = Task.Run(() => LoopAsync(_cts.Token));
     }
 
     public DeckState? Deck => _deck();
     public string PowerPointStatus => _ppt.Status;
     public IReadOnlyList<SlidesBeacon.Peer> Peers() => _beacon.Peers();
+
+    /// <summary>Another presenter PC saying this one's feed id (Show Bus §2), while its mark stands; null otherwise.</summary>
+    public HelloConflict? OwnConflict => _beacon.OwnConflict;
 
     public AgentTargetStatus StatusOf(AgentTarget t)
         => _state.TryGetValue(t.Key, out var s) ? s.Status : new AgentTargetStatus(t.Key, false, "connecting…");
@@ -174,23 +176,40 @@ public sealed class SlidesAgent : IDisposable
         catch (HttpRequestException ex)
         {
             var changed = _expected.TryGetValue(t.Key, out var e) && _pins.Check(e.NodeId, e.Fingerprint) == TlsPins.Verdict.Changed;
-            st.Status = new AgentTargetStatus(t.Key, false, changed
-                ? "CERTIFICATE CHANGED — this Stagewatch's certificate isn't the one it had before. If it was reinstalled, press Trust new certificate."
-                : "can't reach it: " + ex.Message);
+            st.Status = new AgentTargetStatus(t.Key, false, changed ? ChangedWords(e.Fingerprint) : "can't reach it: " + ex.Message);
             st.LastSent = "";
         }
         catch (Exception) when (ct.IsCancellationRequested) { }
         finally { Volatile.Write(ref st.InFlight, 0); }
     }
 
-    /// <summary>https when the target's hello names a certificate (Show Bus §10), else http.</summary>
+    /// <summary>
+    /// https when the target's hello names a certificate (Show Bus §10), else http. The certificate is the one the hello heard at the
+    /// typed address named (by a host name, the last hello's, when it says it is that host), never another address's. While two
+    /// machines say the target's id (§2) no hello says whose certificate the typed address presents: a certificate already expected or
+    /// pinned for that id stays, and none is taken from a hello.
+    /// </summary>
     private string Scheme(AgentTarget t)
     {
         var host = t.Host.Trim();
-        var peer = _beacon.Peers().FirstOrDefault(p => p.Hello.Kind == "main" && p.Hello.HttpPort == t.Port
-            && (p.Address == host || string.Equals(p.Hello.Machine, host, StringComparison.OrdinalIgnoreCase) || string.Equals(p.Hello.Host, host, StringComparison.OrdinalIgnoreCase)
-                || (host is "localhost" or "127.0.0.1" && p.Hello.Machine.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase))));
-        if (peer?.Hello.Tls is { } fp && TlsPins.IsFingerprint(fp))
+        var here = host is "127.0.0.1" || host.Equals("localhost", StringComparison.OrdinalIgnoreCase);
+        bool OnThisPc(SlidesBeacon.Peer p) => here && p.Hello.Machine.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase);
+        // A typed address matches a heard Stagewatch by any address its id was heard from, or its host (Show Bus §2).
+        var peer = _beacon.Peers().FirstOrDefault(p => p.Hello.Kind == "main" && p.Hello.HttpPort == t.Port && (p.HeardAt(host) || OnThisPc(p)));
+        if (peer?.Conflict is not null)
+        {
+            if (_expected.ContainsKey(t.Key)) return "https";
+            if (_pins.Snapshot().TryGetValue(peer.Hello.Id, out var pinned))
+            {
+                _expected[t.Key] = (peer.Hello.Id, pinned);
+                return "https";
+            }
+            return "http";
+        }
+        var named = peer is not null && (string.Equals(peer.Hello.Host, host, StringComparison.OrdinalIgnoreCase)
+                                         || string.Equals(peer.Hello.Machine, host, StringComparison.OrdinalIgnoreCase) || OnThisPc(peer));
+        var fp = peer?.TlsAt(here ? "127.0.0.1" : host) ?? (named ? peer!.Hello.Tls : null);
+        if (peer is not null && fp is not null && TlsPins.IsFingerprint(fp))
         {
             _expected[t.Key] = (peer.Hello.Id, fp);
             return "https";
@@ -214,7 +233,22 @@ public sealed class SlidesAgent : IDisposable
         };
     }
 
-    /// <summary>The operator accepts a Stagewatch's new certificate (after a reinstall): the next one it presents is pinned.</summary>
+    /// <summary>
+    /// A target's row when the certificate its hello names (<paramref name="fingerprint"/>, the one <see cref="TrustNewCertificate"/>
+    /// pins) is not the one pinned for it: its first 8 hex, grouped as that Stagewatch's Settings → Remote and show log group them,
+    /// and when a Stagewatch makes a new one — reinstalled, or replaced at a start as <see cref="Remote.CertificateLife"/> says (an
+    /// over-long one, once, at the first start of 2.19; one near its end) — so the operator compares before trusting it.
+    /// </summary>
+    public static string ChangedWords(string fingerprint)
+        => "CERTIFICATE CHANGED — this Stagewatch now names a certificate starting " + TlsPins.Shown(fingerprint) + ", not the one pinned here. "
+           + "A Stagewatch makes a new one when it is reinstalled, at its first start of 2.19, and when one nears its end (about every "
+           + ((int)Remote.CertificateLife.Span.TotalDays - Remote.CertificateLife.RenewDays).ToString(CultureInfo.InvariantCulture)
+           + " days); its show log says so. If these 8 hex match that Stagewatch's Settings → Remote, press Trust new certificate.";
+
+    /// <summary>
+    /// The operator accepts a Stagewatch's new certificate (made at a reinstall, or replaced at a start), having compared the 8 hex
+    /// <see cref="ChangedWords"/> shows: the one its hello names is pinned, and the one it presents is held to it.
+    /// </summary>
     public void TrustNewCertificate(AgentTarget t)
     {
         if (!_expected.TryGetValue(t.Key, out var exp)) return;

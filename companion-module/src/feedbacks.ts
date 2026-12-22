@@ -1,5 +1,5 @@
 import { combineRgb, type CompanionFeedbackDefinitions, type DropdownChoice } from '@companion-module/base'
-import { contrastText, deptState, FEATURE_CHOICES, hasFeature, hexToNumber, isCounting, itemAdjust, openSignals, resolveItem, standingBy } from './state.js'
+import { contrastText, deptState, FEATURE_CHOICES, hasFeature, hexToNumber, isCounting, itemAdjust, openSignals, resolveItem, networkReady, standingBy, vtFrom, windowHolding, windowIs, deskWaiting, type WindowStateWant } from './state.js'
 import type ModuleInstance from './main.js'
 
 // Every callback reads the cached frame only: no I/O, constant time.
@@ -587,7 +587,7 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 		vt_running: {
 			type: 'boolean',
 			name: 'Playout: Video is running',
-			description: 'vMix clip in Program, optionally only in its last N seconds.',
+			description: "The clip feeding the VT countdown — vMix's in Program, or a playout link's on air — optionally only in its last N seconds.",
 			defaultStyle: { bgcolor: COLORS.blue, color: COLORS.white },
 			options: [{ type: 'number', id: 'last', label: 'Only in the last (seconds, 0 = always)', default: 0, min: 0, max: 86400 }],
 			callback: (fb) => {
@@ -596,6 +596,93 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 				const last = Number(fb.options.last)
 				return last <= 0 || p.remaining <= last
 			},
+		},
+		vt_link: {
+			type: 'boolean',
+			name: 'Playout: The VT comes from…',
+			description:
+				"True while the clip feeding the VT countdown comes from this playout link (a Patterns desk or a PlayMap node), from any link, or from vMix — optionally only while it runs, or only in its last N seconds. $(stagewatch:vt_link) names the link.",
+			defaultStyle: { bgcolor: COLORS.blue, color: COLORS.white },
+			options: [
+				{
+					type: 'dropdown',
+					id: 'link',
+					label: 'From',
+					default: '',
+					choices: [
+						{ id: '', label: 'Any playout link' },
+						{ id: 'vmix', label: 'vMix' },
+						...(self.showConfig.playoutLinks ?? []).map((l) => ({ id: l.name, label: l.label && l.label !== l.name ? `${l.name} — ${l.label}` : l.name })),
+					],
+					allowCustom: true,
+				},
+				{ type: 'checkbox', id: 'running', label: 'Only while it runs', default: false },
+				{ type: 'number', id: 'last', label: 'Only in its last (seconds, 0 = always)', default: 0, min: 0, max: 86400 },
+			],
+			callback: (fb) => vtFrom(s(), String(fb.options.link ?? '').trim().toLowerCase(), fb.options.running === true, Number(fb.options.last ?? 0) || 0),
+		},
+		network_not_ready: {
+			type: 'boolean',
+			name: 'Show network: Not ready for doors',
+			description:
+				"True while Stagewatch's preflight has a red row (an app it was set up with is gone, a link is down, an app's own parts are red). Amber rows never make it true. With no verdict — not connected, Stagewatch stuck, or a Stagewatch that sends none — it is true too unless you untick the option: unknown is never shown as ready. $(stagewatch:network_ready) says yes, no or unknown.",
+			defaultStyle: { bgcolor: COLORS.red, color: COLORS.white },
+			options: [{ type: 'checkbox', id: 'unknown', label: 'Also while there is no verdict (unknown)', default: true }],
+			callback: (fb) => {
+				const ready = networkReady(s())
+				return ready === 'no' || (ready === 'unknown' && fb.options.unknown !== false)
+			},
+		},
+		window_state: {
+			type: 'boolean',
+			name: 'Windows: A window is…',
+			description:
+				"A window Stagewatch controls, by its light over every screen showing it: green while it shows what it was sent, amber while it switches, lost its link or could not show it, grey while nobody has opened it (no window light is red today; Red is kept for the Show Bus light set) — or granted to a show app, matched by the name Screens → Windows shows in its Granted to column (an app granted with no name shows as its kind and id), not by its Show Bus id. With no window named, true while any window is. A Stagewatch that sends no windows (before 2.22), or none to send, lights nothing.",
+			defaultStyle: { bgcolor: COLORS.amber, color: COLORS.black },
+			options: [
+				{ type: 'textinput', id: 'window', label: 'Window name (empty = any window)', default: 'lobby' },
+				{
+					type: 'dropdown',
+					id: 'state',
+					label: 'Is',
+					default: 'attention',
+					choices: [
+						{ id: 'green', label: 'Green: shows what it was sent' },
+						{ id: 'attention', label: 'Needs a look (amber, or red should a later light use it)' },
+						{ id: 'amber', label: 'Amber' },
+						{ id: 'red', label: 'Red (no window light is red today)' },
+						{ id: 'grey', label: 'Grey: nobody has opened it' },
+						{ id: 'granted', label: 'Granted to a show app' },
+					],
+				},
+				{ type: 'textinput', id: 'app', label: 'Granted to (the name in Screens → Windows\' Granted to column, not the id; empty = any app)', default: '', isVisibleExpression: "$(options:state) == 'granted'" },
+			],
+			callback: (fb) => windowIs(s(), String(fb.options.window ?? ''), String(fb.options.state ?? 'attention') as WindowStateWant, String(fb.options.app ?? '')),
+		},
+		window_holding: {
+			type: 'boolean',
+			name: 'Windows: Holding page is up',
+			description: 'True while the window shows its holding page (its page loaded underneath). With no window named, true while every window does.',
+			defaultStyle: { bgcolor: COLORS.violet, color: COLORS.white },
+			options: [{ type: 'textinput', id: 'window', label: 'Window name (empty = every window)', default: '' }],
+			callback: (fb) => windowHolding(s(), String(fb.options.window ?? '')),
+		},
+		desk_waiting: {
+			type: 'boolean',
+			name: "Desk: a proposal waits on Stagewatch's desk",
+			description: 'True while any proposal waits for a decision; with "high only", while the oldest waiting is high (approve takes a second press).',
+			defaultStyle: { bgcolor: COLORS.amber, color: COLORS.black },
+			options: [{ type: 'checkbox', id: 'high', label: 'High only', default: false }],
+			callback: (fb) => deskWaiting(s(), fb.options.high === true),
+		},
+		desk_shut: {
+			type: 'boolean',
+			name: 'Desk: Stagewatch takes no person\'s line from this deck',
+			description:
+				"True while Stagewatch's ACCESS line says this deck's address may not send peer lines or desk decisions (not this PC, and not listed in Settings → Remote → May drive other show apps): grey the desk keys with it.",
+			defaultStyle: { bgcolor: COLORS.grey, color: COLORS.darkgrey },
+			options: [],
+			callback: () => self.access !== null && self.access !== undefined && (!self.access.peer || !self.access.desk),
 		},
 		preview: {
 			type: 'boolean',

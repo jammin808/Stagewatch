@@ -21,8 +21,8 @@ static class V2Tests
     static void SettingsMigration(Action<bool, string> Check)
     {
         // A 1.x file (no 2.0 sections) and a hand-edited one (sections nulled) must both load with defaults.
-        var dir = Path.Combine(Path.GetTempPath(), "sw-settings-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        using var folder = Scratch.Folder("settings");
+        var dir = folder.Path;
         var p1 = Path.Combine(dir, "a.json");
         File.WriteAllText(p1, "{\"schemaVersion\":1,\"rundown\":{\"items\":[{\"title\":\"Old\",\"durationSeconds\":60}]}}");
         using (var a = new SettingsStore(p1))
@@ -88,6 +88,41 @@ static class V2Tests
         b.Update(t0.AddMinutes(5));
         Check(b.Find(1) is null && b.Find(go.Id) is not null, "signals: finished ones expire, open ones stay");
         Check(b.Ack(999, "x", "seen", t0) is null, "signals: unknown id ignored");
+
+        // The frame's three message fields, one rule for the app's frames and the rig's: the signal behind the stage's message
+        // while it is sent or answered, nothing once it is cancelled, gone from the board or never asked.
+        var mb = new SignalBoard { KeepDoneFor = TimeSpan.FromSeconds(30) };
+        Check(mb.MessageAck(0) == MessageAckView.None && mb.MessageAck(7) == MessageAckView.None, "message ack: none asked, or no such signal → 0, \"\", \"\"");
+        var w1 = mb.Send(SignalKind.Message, "speaker", "Wrap up", t0);
+        Check(mb.MessageAck(w1.Id) == new MessageAckView(w1.Id, "sent", ""), "message ack: sent, by nobody yet");
+        mb.Ack(w1.Id, "Patterns FOH (127.0.0.1)", "seen", t0.AddSeconds(3));
+        Check(mb.MessageAck(w1.Id) == new MessageAckView(w1.Id, "done", "Patterns FOH (127.0.0.1)"), "message ack: a message's first answer is done, by whom");
+        var w2 = mb.Send(SignalKind.Message, "speaker", "Two minutes", t0.AddSeconds(5));
+        mb.Cancel(w2.Id, t0.AddSeconds(6));
+        Check(mb.MessageAck(w2.Id) == MessageAckView.None, "message ack: a cancelled signal says nothing");
+        var call2 = mb.Send(SignalKind.Call, "backstage", "Ana to stage", t0);
+        mb.Ack(call2.Id, "Wrangler", "seen", t0.AddSeconds(1));
+        Check(mb.MessageAck(call2.Id) == new MessageAckView(call2.Id, "seen", "Wrangler"), "message ack: seen is said as seen");
+        mb.Update(t0.AddMinutes(5));
+        Check(mb.MessageAck(w1.Id) == MessageAckView.None, "message ack: a signal gone from the board says nothing");
+
+        // Who answered, as the web server names a device the PIN does not speak for: the address is kept whole and ends it,
+        // only the name is cut, so neither a long desk name nor a made-up "(address)" pushes the real address out.
+        Check(SignalBoard.AnsweredBy("Patterns FOH", "127.0.0.1") == "Patterns FOH (127.0.0.1)", "answered by: the name, then the address");
+        var longDesk = "Patterns Front of House 2nd Main Hall AB";
+        Check(longDesk.Length == SignalBoard.ByMax
+              && SignalBoard.AnsweredBy(longDesk, "127.0.0.1") == "Patterns Front of House 2nd (127.0.0.1)",
+            "answered by: a 40-character name is cut (and trimmed) to fit, never the address");
+        Check(SignalBoard.AnsweredBy("Patterns FOH (10.0.0.5)".PadRight(SignalBoard.ByMax), "127.0.0.1") == "Patterns FOH (10.0.0.5) (127.0.0.1)",
+            "answered by: a name dressed as an address stays a name; the real address still ends it");
+        Check(SignalBoard.AnsweredBy("", "127.0.0.1") == "127.0.0.1" && SignalBoard.AnsweredBy("   ", "10.0.0.5") == "10.0.0.5",
+            "answered by: no name, the address alone");
+        Check(SignalBoard.AnsweredBy("Desk", "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff") == "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+            "answered by: no room for a name beside a long IPv6 address, the address alone");
+        var w3 = mb.Send(SignalKind.Message, "speaker", "Lights", t0.AddMinutes(5));
+        var ackBy = SignalBoard.AnsweredBy(longDesk, "127.0.0.1");
+        mb.Ack(w3.Id, ackBy, "seen", t0.AddMinutes(5).AddSeconds(1));
+        Check(mb.MessageAck(w3.Id).By == ackBy, "answered by: the board keeps it as the web server made it");
         var v1 = b.Views(t0.AddMinutes(5));
         var v2 = b.Views(t0.AddMinutes(5).AddSeconds(2));
         Check(v1 == v2, "signals: views stable within the age quantum");
@@ -132,7 +167,9 @@ static class V2Tests
         Check(P("message", new[] { "Wrap" }, out c) && !c.Flag, "cmd message no ack");
         Check(ShowCommandParser.IsPublicVerb("ACK") && ShowCommandParser.IsPublicVerb("question") && !ShowCommandParser.IsPublicVerb("start"), "public verbs");
         Check(P("catchup", Array.Empty<string>(), out c) && c.Kind == ShowCommandKind.CatchUp, "cmd catchup");
-        Check(P("report", new[] { "csv" }, out c) && c.Text == "csv", "cmd report");
+        Check(P("report", new[] { "csv" }, out c) && c.Text == "csv" && P("report", new[] { "NETWORK" }, out c) && c is { Kind: ShowCommandKind.Report, Text: "network" }
+              && P("report", Array.Empty<string>(), out c) && c.Text == "html" && P("report", new[] { "pdf" }, out c) && c.Text == "html"
+              && ShowCommandParser.Help.Contains("report [html|csv|network]", StringComparison.Ordinal), "cmd report");
     }
 
     static RundownItem Item(string t, int mins, SegmentKind k = SegmentKind.Talk) => new() { Title = t, DurationSeconds = mins * 60, Kind = k };
@@ -241,11 +278,13 @@ static class V2Tests
         Check(learned.For(SegmentKind.Talk, "Bob").Mu > OverrunModel.Prior(SegmentKind.Talk).Mu + 0.15, "forecast: learns a speaker's habit");
         Check(learned.For(SegmentKind.Talk, "Somebody").Mu > OverrunModel.Prior(SegmentKind.Talk).Mu, "forecast: kind learned too (shrunk to prior)");
 
-        var path = Path.Combine(Path.GetTempPath(), "sw-hist-" + Guid.NewGuid().ToString("N") + ".json");
-        var h = new OverrunHistory(path);
+        using var file = Scratch.File("hist", ".json");
+        var h = new OverrunHistory(file.Path);
         h.Add(new HistoryRecord(SegmentKind.Panel, "", 1800, 2100, anchor));
         h.Add(new HistoryRecord(SegmentKind.Panel, "", 5, 2100, anchor)); // nonsense, ignored
         Check(h.Records.Count == 1, "history: sanity filter");
+        // The one record kept is saved on a worker: read back by a new history before the file goes, so no write lands after it.
+        Check(Scratch.Until(() => new OverrunHistory(file.Path).Records.Count == 1, TimeSpan.FromSeconds(10)), "history: the worker's save lands, and a new history reads it");
 
         // Advisor: curfew at risk → trim proposals with commands.
         var conf = new List<RundownItem>
@@ -303,7 +342,8 @@ static class V2Tests
         var items = new List<RundownItem> { Item("Opening", 10), Item("Keynote", 30) };
         items[1].Speaker = "Ana";
         items[1].AdjustSeconds = -120;
-        var path = Path.Combine(Path.GetTempPath(), "sw-journal-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        using var file = Scratch.File("journal", ".jsonl");
+        var path = file.Path;
         var j = new ShowJournal(path);
         j.Add(anchor, JournalKind.ItemStart, 0);
         j.Add(anchor.AddMinutes(11), JournalKind.ItemEnd, 0);

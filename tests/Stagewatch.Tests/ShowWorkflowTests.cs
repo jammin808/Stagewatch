@@ -38,13 +38,13 @@ static class ShowWorkflowTests
         public readonly TimerEngine Engine;
         public readonly FakeHost Host = new();
         public readonly ShowController Show;
-        private readonly string _path;
+        private readonly ScratchFile _file;
 
         public Rig(DateTime startUtc, Action<AppSettings> setup)
         {
             Time = new ManualTime(startUtc);
-            _path = Path.Combine(Path.GetTempPath(), "sw-show-" + Guid.NewGuid().ToString("N")[..8] + ".json");
-            Store = new SettingsStore(_path);
+            _file = Scratch.File("show", ".json");
+            Store = new SettingsStore(_file.Path);
             Store.Update(setup);
             Store.Settings.Rundown.EnsureIds();
             foreach (var o in Store.Settings.OtherRundowns) o.Rundown.EnsureIds();
@@ -73,7 +73,7 @@ static class ShowWorkflowTests
         {
             Engine.Dispose();
             Store.Dispose();
-            try { File.Delete(_path); } catch { }
+            _file.Dispose();
         }
     }
 
@@ -129,6 +129,9 @@ static class ShowWorkflowTests
         }
 
         internal void Remove(ManualTimer t) { lock (_timers) _timers.Remove(t); }
+
+        /// <summary>The timers made on this clock and not yet disposed: one is armed once its owner has started waiting on it.</summary>
+        public int Timers { get { lock (_timers) return _timers.Count; } }
 
         internal sealed class ManualTimer(ManualTime owner, TimerCallback callback, object? state) : ITimer
         {
@@ -344,9 +347,12 @@ static class ShowWorkflowTests
               "reports: built from the journal; unknown formats fall back to HTML");
         Check(ShowReports.Allowed("csv", FeatureTier.Pro) && !ShowReports.Allowed("html", FeatureTier.Pro) && ShowReports.Allowed("html", FeatureTier.Production)
               && !ShowReports.Allowed("csv", FeatureTier.Standard), "reports: CSV is Pro, the full report is Production");
-        var path = ShowReports.PathFor(@"C:\Shows", "Gala: \"Night\"", new DateTime(2026, 10, 10, 14, 32, 0), "csv");
-        Check(path == @"C:\Shows\Reports\Gala_ _Night_ 2026-10-10 1432.csv", $"reports: saved under a safe file name ({path})");
-        Check(ShowReports.PathFor(@"C:\Shows", "  ", DateTime.Now, "html").Contains(@"\Reports\Show "), "reports: an unnamed show still gets a file name");
+        if (Bench.OnWindows("reports: safe file names (Windows file-name rules and paths)"))
+        {
+            var path = ShowReports.PathFor(@"C:\Shows", "Gala: \"Night\"", new DateTime(2026, 10, 10, 14, 32, 0), "csv");
+            Check(path == @"C:\Shows\Reports\Gala_ _Night_ 2026-10-10 1432.csv", $"reports: saved under a safe file name ({path})");
+            Check(ShowReports.PathFor(@"C:\Shows", "  ", DateTime.Now, "html").Contains(@"\Reports\Show "), "reports: an unnamed show still gets a file name");
+        }
     }
 
     /// <summary>The AI's view of the show: the copilot's context, the assistant's summary and the journal a recap is drafted from.</summary>

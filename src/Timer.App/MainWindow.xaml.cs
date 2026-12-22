@@ -31,6 +31,7 @@ public partial class MainWindow : Window, IContextActions
         // Torn-out panels need the main window up first (they're owned by it).
         Loaded += (_, _) => _dock.Restore();
         _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.LiveRundownName)) SyncRundownPicker(); };
+        _vm.NodeKeyMade += ShowNewNodeKey;
 
         if (App.SettingsStore.Settings.MainWindowBounds is { } b)
         {
@@ -66,6 +67,7 @@ public partial class MainWindow : Window, IContextActions
                 "Restore show?", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
             _vm.ResolveRecovery(answer == MessageBoxResult.Yes);
         }
+        if (_vm.SettingsLoadLine is { } said) _vm.StatusLine = said;
         if (SettingsStore.LoadedFromBackup)
             _vm.StatusLine = "The settings file was damaged — Stagewatch loaded the last good copy (nothing else was lost)";
         // Launched by double-clicking a .stagewatch file.
@@ -341,7 +343,7 @@ public partial class MainWindow : Window, IContextActions
 
     private void OnEditRundown(object sender, RoutedEventArgs e)
     {
-        var dlg = new RundownEditor(App.SettingsStore, _vm.CopilotUnavailable is null ? _vm.DraftAgendaAsync : null) { Owner = this, PreviewChime = _vm.PreviewChime };
+        var dlg = new RundownEditor(App.SettingsStore, _vm.CopilotUnavailable is null ? _vm.DraftAgendaAsync : null) { Owner = this, PreviewChime = _vm.PreviewChime, PlayoutSources = _vm.PlayoutCueSources };
         if (dlg.ShowDialog() == true)
             _vm.OnRundownEdited();
     }
@@ -500,7 +502,7 @@ public partial class MainWindow : Window, IContextActions
     private void EditRundown(string name)
     {
         var live = _vm.IsLiveRundown(name);
-        var dlg = new RundownEditor(App.SettingsStore, _vm.CopilotUnavailable is null ? _vm.DraftAgendaAsync : null, live ? null : name) { Owner = this, PreviewChime = _vm.PreviewChime };
+        var dlg = new RundownEditor(App.SettingsStore, _vm.CopilotUnavailable is null ? _vm.DraftAgendaAsync : null, live ? null : name) { Owner = this, PreviewChime = _vm.PreviewChime, PlayoutSources = _vm.PlayoutCueSources };
         if (dlg.ShowDialog() == true && live) _vm.OnRundownEdited();
     }
 
@@ -564,7 +566,8 @@ public partial class MainWindow : Window, IContextActions
         {
             Owner = this,
             Sounds = new SettingsDialog.SoundHooks(_vm.AddSound, _vm.RemoveSound, _vm.PreviewChime),
-            Keys = new SettingsDialog.KeyHooks(_vm.CreateApiKey, _vm.RevokeApiKey, _vm.ApiKeyLastUsed),
+            Keys = new SettingsDialog.KeyHooks(_vm.CreateApiKey, _vm.RevokeApiKey, _vm.ApiKeyLastUsed, _vm.ApiKeyBindingLine, _vm.ApiKeyNodeChoices, _vm.RebindApiKey),
+            Playout = new SettingsDialog.PlayoutHooks(_vm.PlayoutLinkState, _vm.CertificateWaitingFor, _vm.TrustCertificate),
         };
         if (dlg.ShowDialog() == true)
         {
@@ -660,8 +663,30 @@ public partial class MainWindow : Window, IContextActions
                 yield return I("Extend 1 minute", () => _vm.RunOperatorLine($"trim {row.Index} 60"));
                 if (row.AdjustSeconds != 0)
                     yield return I("Undo trims", () => _vm.RunOperatorLine($"trim {row.Index} {-row.AdjustSeconds}"));
+                if (row.PlayoutCues > 0)
+                {
+                    // The item's playout cues by hand: stood by or GOne now through the planner its load and start run, the running
+                    // order left where it is; greyed with why (no licence) as a press would be refused.
+                    var playoutWhy = _vm.PlayoutRowWhy(row);
+                    yield return new Separator();
+                    yield return ContextHelp.Offer("Cue playout now", () => _vm.CuePlayoutNow(row), playoutWhy);
+                    yield return ContextHelp.Offer("GO playout now", () => _vm.GoPlayoutNow(row), playoutWhy);
+                }
                 yield return new Separator();
                 yield return I("Edit running order…", () => OnEditRundown(this, new RoutedEventArgs()));
+                break;
+
+            case "chip-vt":
+            case "patterns-last10":
+                // The clip feeding the VT on its playout link: the chip's entries and the Last 10 s button run the same press, greyed by
+                // the plan that press runs or the peer's own WHOAMI, with why. None while vMix feeds the VT: Stagewatch moves no vMix clip.
+                if (_vm.VtOffers() is { } vt)
+                {
+                    yield return new MenuItem { Header = $"The clip on {vt.Peer}", IsEnabled = false };
+                    foreach (var offer in vt.Offers)
+                        yield return ContextHelp.Offer(offer.Header, () => RunVtOffer(vt.Link, vt.Peer, offer.Action), offer.Why);
+                }
+                yield return I("Integrations settings…", () => OnOpenSettings(this, new RoutedEventArgs()));
                 break;
 
             case "rundown-start":
@@ -797,6 +822,56 @@ public partial class MainWindow : Window, IContextActions
 
             case "status":
                 yield return I("Copy", () => CopyText(_vm.StatusLine), _vm.StatusLine.Length > 0);
+                // Every playout link's certificate that waits for a person, whether or not its node has a Show network row: the same
+                // entries, bound to the certificate each shows now.
+                foreach (var waiting in _vm.CertificatesWaiting()) yield return I(waiting.Label, () => TrustCertificate(waiting));
+                // Every playout link's floor (Show Bus 13.9.3): a person lowers it here, beside the link that refuses for it.
+                foreach (var (link, peer, refused) in _vm.PlayoutFloors())
+                    yield return I($"Lower {peer}'s floor{(refused ? " (it refuses to link now)" : " (it may prove itself with less again)")}", () => _vm.LowerPlayoutFloor(link));
+                // Every key a playout link's peer enrolled for it (Show Bus 13.5.7), by kid: a person forgets one the peer no longer
+                // holds, and the link proves its pairing token again.
+                foreach (var (link, peer, kid, refused) in _vm.PlayoutEnrolledKeys())
+                    yield return I($"Forget the key {peer} enrolled for this link (kid {kid[..Math.Min(8, kid.Length)]}){(refused ? " — it refuses that key now" : "")}",
+                        () => _vm.ForgetPlayoutEnrolled(link));
+                break;
+
+            case "show-network" when element.DataContext is PeerRow peer:
+                // The desk's door first, read now: a line for this app, its quick verbs, its verbs, its headline. The row's … button
+                // opens this same menu. An entry that cannot work is greyed, and says why when the pointer rests on it.
+                var door = _vm.DoorFor(peer);
+                var doorName = door.Name.Length > 0 ? door.Name : peer.Name;
+                // Its name and forms are the app's own text: drawn as written, an underscore in them is no access key.
+                yield return ContextHelp.Offer(ContextHelp.Plain($"Send a line to {doorName}…"), () => OpenSendLine(peer, doorName, ""), door.NoSend);
+                foreach (var quick in door.Quick)
+                    yield return ContextHelp.Offer(ContextHelp.Plain($"{quick.Head} <{quick.Value}>… ({quick.Risk})"), () => OpenSendLine(peer, doorName, quick.Head + " "), door.NoSend);
+                yield return ContextHelp.Offer("Its verbs…", () => OpenSendLine(peer, doorName, "", verbs: true), door.NoVerbs);
+                yield return ContextHelp.Offer("Copy its headline", () => CopyText(peer.Headline), peer.Headline.Length > 0 ? null : "it has said no headline yet");
+                yield return new Separator();
+                // The row's button (Make a key) and Settings → Remote's "Let it speak for…" and Revoke run the same code as these.
+                yield return I("Copy node id", () => CopyText(peer.NodeId), peer.NodeId.Length > 0);
+                if (peer.MakeKeyLabel.Length > 0) yield return I(peer.MakeKeyLabel, () => _vm.MakeKeyForPeerCommand.Execute(peer));
+                yield return I("Let a key speak for this node…", () => LetKeySpeakFor(peer), peer.NodeId.Length > 0);
+                yield return I("Revoke its key…", () => RevokePeerKey(peer), peer.KeyId.Length > 0);
+                // A playout link's certificate of this node that waits for a person: the row's button and these run the same code.
+                foreach (var waiting in _vm.CertificatesWaitingFor(peer)) yield return I(waiting.Label, () => TrustCertificate(waiting));
+                // A window granted to this app (Show Bus §12.4): the same line Screens → Windows' Grant to ▸ runs, by its id.
+                yield return new Separator();
+                yield return GrantWindowMenu(peer);
+                break;
+
+            case "show-hello":
+                // The hello's line on the Producer tab: Copy takes the line right-clicked; Remote's bind is the hello's cause.
+                var shown = element is TextBlock { Text.Length: > 0 } line ? line.Text : _vm.HelloLine;
+                yield return I("Copy", () => CopyText(shown), shown.Length > 0);
+                yield return I("Remote settings…", () => OnOpenSettings(this, new RoutedEventArgs()));
+                break;
+
+            case "network-ready":
+                // The Show network header (the network's counts and the room's verdict) and its button: Copy the preflight is the
+                // button's own code; Copy takes the line as drawn.
+                yield return I("Copy the preflight", CopyPreflight, _vm.PreflightText().Length > 0);
+                yield return I("Copy", () => CopyText(_vm.ShowNetworkLine), _vm.ShowNetworkLine.Length > 0);
+                yield return I("Remote settings…", () => OnOpenSettings(this, new RoutedEventArgs()));
                 break;
 
             case "remote-line":
@@ -845,6 +920,27 @@ public partial class MainWindow : Window, IContextActions
         }
     }
 
+    /// <summary>
+    /// The Show network row's Grant a window ▸: each window this app does not hold that has room for a grant (<see cref="ScreenWindows.WindowsFor"/>),
+    /// running <c>window grant &lt;window&gt; &lt;its id&gt;</c>; greyed, saying why, when the app offers neither pages nor window-draw or no
+    /// window is left to grant it.
+    /// </summary>
+    private MenuItem GrantWindowMenu(PeerRow peer)
+    {
+        var menu = ContextHelp.Item("Grant a window", () => { });
+        var app = _vm.HeardApps().FirstOrDefault(a => a.Id == peer.NodeId);
+        var choices = app is null ? [] : ScreenWindows.WindowsFor(_vm.ControlledWindows, app);
+        foreach (var c in choices) menu.Items.Add(ContextHelp.Item(ContextHelp.Plain(c.Label), () => _vm.RunCommandLine(c.Line)));
+        if (choices.Count == 0)
+        {
+            menu.IsEnabled = false;
+            menu.ToolTip = app is null ? "it has no Show Bus id this Stagewatch can grant to"
+                : (app.Can ?? []).Count == 0 ? "it offers neither pages nor window-draw" : "no window is left to grant it (Screens → Windows makes one)";
+            ToolTipService.SetShowOnDisabled(menu, true);
+        }
+        return menu;
+    }
+
     private static MenuItem Toggle(string header, bool on, Action<bool> set)
     {
         var item = ContextHelp.Item(header, () => set(!on));
@@ -857,6 +953,136 @@ public partial class MainWindow : Window, IContextActions
         if (_vm.RemoteBaseUrl is not { } baseUrl) return;
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(baseUrl + path) { UseShellExecute = true }); }
         catch (Exception) { }
+    }
+
+    /// <summary>
+    /// A VT chip entry: Seek asks where to (seconds, m:ss or h:mm:ss — the grammar reads it, and refuses what it can't with words on the
+    /// status line); every other entry runs at once.
+    /// </summary>
+    private void RunVtOffer(string link, string peer, string action)
+    {
+        if (action != "seek")
+        {
+            _vm.RunVtOffer(link, action);
+            return;
+        }
+        if (Help.Prompt.Ask(this, "Seek", $"Move the clip on {peer} to (seconds, m:ss or h:mm:ss):", "") is { } to && to.Trim().Length > 0)
+            _vm.RunVtOffer(link, action, to.Trim());
+    }
+
+    /// <summary>The Show network row's … button: the row's own right-click menu, opened under the row — the same entries, built by the same code.</summary>
+    private void OnPeerMore(object sender, RoutedEventArgs e)
+    {
+        if (sender is DependencyObject source) ContextHelp.Open(this, source, atMouse: false);
+    }
+
+    private readonly Dictionary<string, SendLineWindow> _sendLineWindows = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The send dialog for a Show network row's app: one window an app, brought forward when it is already open (a quick verb then
+    /// starts its line there). It does not block the desk — the show goes on while a line is typed.
+    /// </summary>
+    private void OpenSendLine(PeerRow peer, string name, string start, bool verbs = false)
+    {
+        if (peer.NodeId.Length == 0) return;
+        if (_sendLineWindows.TryGetValue(peer.NodeId, out var open) && open.IsLoaded)
+        {
+            if (start.Length > 0) open.Start(start);
+            open.Activate();
+            return;
+        }
+        var window = new SendLineWindow(_vm, peer.NodeId, name, start, verbs) { Owner = this };
+        _sendLineWindows[peer.NodeId] = window;
+        window.Closed += (_, _) => _sendLineWindows.Remove(peer.NodeId);
+        window.Show();
+    }
+
+    /// <summary>
+    /// Revoke the node key a Show network row is verified by, once the operator confirms: the same revocation as Settings →
+    /// Remote → API keys, so the app's context and proposals are refused and its link on /ws drops to the public frame at once.
+    /// </summary>
+    private void RevokePeerKey(PeerRow peer)
+    {
+        var key = _vm.ApiKeys.FirstOrDefault(k => k.Id == peer.KeyId);
+        if (key is null) return;
+        if (MessageBox.Show(this, $"Revoke API key '{key.Name}'? {peer.Name} stops speaking for {NodeBindings.Describe(peer.NodeKind, peer.NodeId)} at once: " +
+                "its context and proposals are refused, and its link on /ws keeps only the public frame until it has a key again.",
+                "Show network", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        _vm.RevokeApiKey(key.Id);
+    }
+
+    /// <summary>
+    /// The Show network row's trust button: the certificate its words and label were drawn from (<see cref="PeerRow.TrustWaiting"/>),
+    /// never one looked up again at the press — a certificate pinned in its place since is not trusted by it.
+    /// </summary>
+    private void OnTrustCertificate(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is PeerRow { TrustWaiting: { } waiting })
+            TrustCertificate(waiting);
+    }
+
+    /// <summary>
+    /// A person trusts a playout link's certificate (Show Bus 13.8.2–3). One pinned first is one press, the press bound to the
+    /// fingerprint it showed. A changed one opens an entry that is never filled in: the person compares the certificate on the node's
+    /// own screen and types at least 8 hex of it, the short form beside the box; nothing else trusts it, and no pad, line or assistant can.
+    /// </summary>
+    private void TrustCertificate(CertificateWaiting waiting) => Help.TrustPrompt.Run(this, waiting, _vm.TrustCertificate);
+
+    /// <summary>
+    /// Let a node key speak for a Show network row's node: the keys refused for it first, then free keys, then keys that
+    /// would move off the node they speak for (each says so). The same rebind as Settings → Remote → "Let it speak for…".
+    /// </summary>
+    private void LetKeySpeakFor(PeerRow peer)
+    {
+        var choices = _vm.KeyChoicesFor(peer);
+        if (choices.Count == 0)
+        {
+            MessageBox.Show(this, $"No other node key to choose. Make one for {peer.Name}: Make a key for… on its row, or Settings → Remote → New key… (another show app).",
+                "Show network", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var label = $"Which node key speaks for {peer.Name} ({NodeBindings.Describe(peer.NodeKind, peer.NodeId)})? From now on its context, proposals and " +
+                    "results are taken only with that key, and a key that spoke for another node stops.";
+        if (Help.Pick.One(this, "Let a key speak for this node", label, choices, c => c.Label, "Let it speak") is { } chosen)
+            _vm.LetKeySpeakForPeer(peer, chosen.KeyId);
+    }
+
+    /// <summary>A node key made for a refused app: shown once and put on the clipboard; Stagewatch keeps only its fingerprint.</summary>
+    private void ShowNewNodeKey(string words, string secret)
+    {
+        var panel = new StackPanel { Margin = new Thickness(20), MaxWidth = 460 };
+        panel.Children.Add(new TextBlock { Text = words, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        panel.Children.Add(new TextBlock { Text = "Copy this key now — Stagewatch keeps only a fingerprint of it and can't show it again.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        panel.Children.Add(new TextBox { Text = secret, IsReadOnly = true, FontFamily = new System.Windows.Media.FontFamily("Consolas"), Margin = new Thickness(0, 0, 0, 8) });
+        try
+        {
+            Clipboard.SetText(secret);
+            panel.Children.Add(new TextBlock { Text = "(Already copied to the clipboard.)", Opacity = 0.6 });
+        }
+        catch (System.Runtime.InteropServices.ExternalException) { panel.Children.Add(new TextBlock { Text = "(The clipboard is busy: copy it from the box.)", Opacity = 0.6 }); }
+        var win = new Window { Title = "A key of its own", Owner = this, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Background };
+        var done = new Button { Content = "Done", IsDefault = true, IsCancel = true, MinWidth = 90, HorizontalAlignment = System.Windows.HorizontalAlignment.Right, Margin = new Thickness(20, 0, 20, 16) };
+        done.Click += (_, _) => win.Close();
+        var root = new StackPanel();
+        root.Children.Add(panel);
+        root.Children.Add(done);
+        win.Content = root;
+        win.ShowDialog();
+    }
+
+    /// <summary>"Copy the preflight" as the Show network header's button.</summary>
+    private void OnCopyPreflight(object sender, RoutedEventArgs e) => CopyPreflight();
+
+    /// <summary>
+    /// The room's verdict and every row of its preflight to the clipboard, as text: the one code behind the header's button and its
+    /// right-click entry. Before the first verdict is judged there is nothing to copy, and the status line says so.
+    /// </summary>
+    private void CopyPreflight()
+    {
+        var text = _vm.PreflightText();
+        if (text.Length == 0) { _vm.StatusLine = "No preflight yet: the show network is judged once a second."; return; }
+        CopyText(text);
+        _vm.StatusLine = "Preflight copied.";
     }
 
     private static void CopyText(string text)

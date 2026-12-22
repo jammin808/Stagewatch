@@ -99,7 +99,13 @@ export interface Snapshot {
 	signals?: SignalInfo[]
 	slides?: { slide: number; count: number; next: string; notes: string; ghost: number; projected: number; pace: string; rehearsing: boolean } | null
 	speech?: { percent: number; wpm: number; projected: number | null; listening: boolean } | null
-	playout?: { title: string; remaining: number; duration: number; running: boolean; source: string } | null
+	/** The clip feeding the VT countdown: vMix's, or a playout link's (2.20: `link` names it, `node` is its peer's Show Bus id). */
+	playout?: { title: string; remaining: number; duration: number; running: boolean; source: string; link?: string; node?: string } | null
+	/**
+	 * 2.21: the room's verdict ('ready for doors') as Stagewatch last judged it — ready while no row of its preflight is red, the red
+	 * and amber counts (amber never blocks), and stuck when it is the stuck answer. Absent from a Stagewatch that keeps no preflight.
+	 */
+	network?: { ready: boolean; red: number; amber: number; stuck: boolean } | null
 	qaLive?: string
 	qaPending?: number
 	qaQueued?: number
@@ -139,6 +145,92 @@ export interface Snapshot {
 	rundown?: string
 	rundowns?: string[]
 	notesVersion?: number
+	/**
+	 * 2.22: the windows Stagewatch controls, as the operator's frame carries them (Show Bus 12.10) — last in the frame, and only while
+	 * there is a window: a frame without it has none (or comes from a Stagewatch before 2.22). Never a token or a path.
+	 */
+	windows?: WindowInfo[]
+	/**
+	 * 2.21: the approval desk (Show Bus §11), in operator frames only: how many proposals wait, the oldest (its line cut to 120
+	 * characters, `cut` true when it was longer) and the show apps a line could go to.
+	 */
+	desk?: DeskInfo
+}
+
+/** The detail frame's `desk`: what waits on Stagewatch's approval desk. */
+export interface DeskInfo {
+	pending: number
+	next: DeskNextInfo | null
+	apps?: { id: string; name: string; kind: string; collects: boolean; verified: boolean }[]
+}
+
+/** The oldest proposal waiting: its id (p18-k3m9), who proposed it, which node is to act, its line and its risk (low, review, high). */
+export interface DeskNextInfo {
+	id: string
+	from: string
+	target: string
+	line: string
+	risk: string
+	collects: boolean
+	cut?: boolean
+}
+
+/**
+ * 2.22: what this connection's address may do with a person's lines, as Stagewatch's `ACCESS` line says it (Companion TCP proves no
+ * person, so this PC or an address the operator listed only): send a `PEER` line, decide on the desk (`DESK`), ask for a window grant;
+ * `why` says why not. Null until Stagewatch says (a Stagewatch before 2.22 never does): the module then sends and Stagewatch answers.
+ */
+export interface DeskAccess {
+	peer: boolean
+	desk: boolean
+	why: string
+	grant: boolean
+}
+
+/** An `ACCESS` line's JSON read, or null when it is no access line; a field missing or of another type reads as no. */
+export function readAccess(json: string): DeskAccess | null {
+	let v: unknown
+	try {
+		v = JSON.parse(json)
+	} catch {
+		return null
+	}
+	if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+	const o = v as Record<string, unknown>
+	return { peer: o.peer === true, desk: o.desk === true, why: typeof o.why === 'string' ? o.why : '', grant: o.grant === true }
+}
+
+/** The proposal waiting longest on the desk, or null: none, a frame without a desk, or one whose next is not whole. */
+export function deskNext(s: Snapshot | null): DeskNextInfo | null {
+	const n = s?.desk?.next
+	return n && typeof n.id === 'string' && n.id.length > 0 && typeof n.risk === 'string' ? n : null
+}
+
+/** How many proposals wait on the desk: 0 with no frame or a frame without a desk. */
+export function deskPending(s: Snapshot | null): number {
+	const p = s?.desk?.pending
+	return typeof p === 'number' && p > 0 ? p : 0
+}
+
+/** Whether a proposal waits: any, or (`highOnly`) the oldest is high. */
+export function deskWaiting(s: Snapshot | null, highOnly = false): boolean {
+	if (deskPending(s) === 0) return false
+	return !highOnly || deskNext(s)?.risk === 'high'
+}
+
+/**
+ * One window Stagewatch controls (the detail frame's `windows`): its light over its viewers (green, amber, red or grey — grey is a
+ * window nobody has opened yet), whether it shows what it was sent (`inStep`: green), whether it holds, what it is given (a page,
+ * `holding` or `black`), the show apps it is granted to (their names alone, joined by ", "; "" for none) and what its holders claim.
+ */
+export interface WindowInfo {
+	name: string
+	light: string
+	inStep: boolean
+	hold: boolean
+	showing: string
+	granted: string
+	on: string
 }
 
 /** One extra (aux) timer: it runs beside the show without changing it. */
@@ -169,6 +261,117 @@ export interface ShowConfig {
 	features?: string[]
 	/** 2.3: the holding-image library. */
 	holding?: { id: string; name: string }[]
+	/**
+	 * 2.20: the playout links a `PLAYOUT <link> …` line may name — each switched on under the licence (none without it), its peer's
+	 * kind once heard or set (`playmap`, `patterns`, "" while neither) and its peer as people read it. Absent from a Stagewatch older
+	 * than 2.20, whose grammar has no `PLAYOUT`.
+	 */
+	playoutLinks?: PlayoutLinkInfo[]
+	/** 2.21: the show apps a `PEER` line may name — each by its Show Bus id, its name and its kind. Absent before 2.21. */
+	peers?: PeerInfo[]
+}
+
+/** A show app as the config lists it (`peers`): its Show Bus id, its name and its kind (playmap, patterns, messenger…). */
+export interface PeerInfo {
+	id: string
+	name: string
+	kind: string
+}
+
+/** The config's show apps, each with an id Stagewatch would read; anything else in the list is left out. */
+export function readPeers(v: unknown): PeerInfo[] | undefined {
+	if (!Array.isArray(v)) return undefined
+	return v
+		.filter((p): p is PeerInfo => !!p && typeof p.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(p.id))
+		.map((p) => ({ id: p.id, name: typeof p.name === 'string' && p.name ? p.name : p.id, kind: typeof p.kind === 'string' ? p.kind : '' }))
+}
+
+export interface PlayoutLinkInfo {
+	name: string
+	kind: string
+	label: string
+}
+
+/** The licence key that carries playout (Stagewatch's FeatureGate.AllowsPlayout): the vMix VT countdown and the playout links. */
+export const PLAYOUT_FEATURE = 'vmix'
+
+/**
+ * Whether the playout actions are offered: until a CONFIG is heard (so buttons keep their actions while Stagewatch is away), then
+ * only from a Stagewatch whose grammar has `PLAYOUT` (its CONFIG carries `playoutLinks`) and whose licence carries playout. An empty
+ * list keeps them: with every link switched off a press is still Stagewatch's to refuse, in its words on the log, where an action
+ * Companion no longer knows would do nothing and say nothing.
+ */
+export function playoutOffered(config: ShowConfig, heard: boolean): boolean {
+	return !heard || (Array.isArray(config.playoutLinks) && hasFeature(config, PLAYOUT_FEATURE))
+}
+
+/** The config's playout links, each a name Stagewatch would read; anything else in the list is left out. */
+export function readPlayoutLinks(v: unknown): PlayoutLinkInfo[] | undefined {
+	if (!Array.isArray(v)) return undefined
+	return v
+		.filter((l): l is PlayoutLinkInfo => !!l && typeof l.name === 'string' && /^[a-z0-9][a-z0-9-]{0,23}$/.test(l.name))
+		.map((l) => ({ name: l.name, kind: typeof l.kind === 'string' ? l.kind : '', label: typeof l.label === 'string' && l.label ? l.label : l.name }))
+}
+
+/**
+ * Whether the clip feeding the VT comes from `from`: a link's name, `vmix`, or "" for any playout link — and, with `runningOnly`,
+ * whether it runs, and with `last` above 0, whether it is in its last `last` seconds. A frame from before 2.20 names no link: a clip
+ * whose source is not vMix then counts as a link's.
+ */
+export function vtFrom(s: Snapshot | null, from: string, runningOnly = false, last = 0): boolean {
+	const p = s?.playout
+	if (!p || (runningOnly && !p.running) || (last > 0 && !(p.remaining <= last))) return false
+	const link = p.link ?? ''
+	if (from === 'vmix') return link === '' && p.source === 'vMix'
+	if (from === '') return link !== '' || p.source !== 'vMix'
+	return link === from
+}
+
+/** The windows a frame carries, each with a name and a light; anything else in the block is left out, never guessed at. */
+export function windowsOf(s: Snapshot | null): WindowInfo[] {
+	const w = s?.windows
+	if (!Array.isArray(w)) return []
+	return w.filter((x): x is WindowInfo => !!x && typeof x === 'object' && typeof x.name === 'string' && x.name !== '' && typeof x.light === 'string')
+}
+
+/** The windows a feedback names: one by its name (case as Stagewatch matches it, ignored), or every window for "". */
+function windowsNamed(s: Snapshot | null, name: string): WindowInfo[] {
+	const want = name.trim().toLowerCase()
+	const all = windowsOf(s)
+	return want === '' ? all : all.filter((w) => w.name.toLowerCase() === want)
+}
+
+/** Whether a window is granted to `app` (a name as the frame carries it, case ignored), or to any show app for "". */
+export function grantedTo(w: WindowInfo, app: string): boolean {
+	const granted = typeof w.granted === 'string' ? w.granted : ''
+	if (granted === '') return false
+	const want = app.trim().toLowerCase()
+	if (want === '') return true
+	return granted.toLowerCase() === want || granted.split(', ').some((g) => g.toLowerCase() === want)
+}
+
+/** What `window_state` asks of a window: its light, amber-or-red (`attention`), or granted to a show app. */
+export type WindowStateWant = 'green' | 'amber' | 'red' | 'grey' | 'attention' | 'granted'
+
+const isAttention = (light: string): boolean => light === 'amber' || light === 'red'
+
+/**
+ * Whether the window called `name` is in the state `want` (for `granted`, granted to `app`, or to any app for ""); with `name` "",
+ * whether any window is. A window the frame does not carry is in no state: no frame, or a Stagewatch that sends no windows, lights
+ * nothing.
+ */
+export function windowIs(s: Snapshot | null, name: string, want: WindowStateWant, app = ''): boolean {
+	return windowsNamed(s, name).some((w) => {
+		if (want === 'granted') return grantedTo(w, app)
+		if (want === 'attention') return isAttention(w.light)
+		return w.light === want
+	})
+}
+
+/** Whether the window called `name` shows its holding page; with `name` "", whether every window does (and there is one). */
+export function windowHolding(s: Snapshot | null, name: string): boolean {
+	const ws = windowsNamed(s, name)
+	return ws.length > 0 && ws.every((w) => w.hold === true)
 }
 
 /** Licence features Companion can check (keys sent by Stagewatch in CONFIG). */
@@ -179,7 +382,7 @@ export const FEATURE_CHOICES: { id: string; label: string }[] = [
 	{ id: 'multiroom', label: 'Multi-room (Production)' },
 	{ id: 'cuelights', label: 'Cue lights (Production)' },
 	{ id: 'timecode', label: 'LTC & time server (Production)' },
-	{ id: 'vmix', label: 'vMix VT countdown (Production)' },
+	{ id: 'vmix', label: 'vMix VT countdown & playout links (Production)' },
 	{ id: 'speech', label: 'Speech pace (Production)' },
 	{ id: 'fullreport', label: 'Full show report (Production)' },
 	{ id: 'mcp', label: 'MCP / AI tools (Production)' },
@@ -275,6 +478,15 @@ export const FEEDBACK_IDS = [
 	'aux_running',
 	'roll',
 	'rundown_live',
+	// 2.20
+	'vt_link',
+	// 2.21
+	'network_not_ready',
+	// 2.22
+	'window_state',
+	'window_holding',
+	'desk_waiting',
+	'desk_shut',
 ] as const
 export type FeedbackId = (typeof FEEDBACK_IDS)[number]
 
@@ -337,6 +549,17 @@ export function deptState(s: Snapshot | null, dept: string): DeptState {
 	return 'clear'
 }
 
+/**
+ * 'Ready for doors' as a key reads it: `yes` or `no` only from a frame that carries a verdict; `unknown` with no frame (not
+ * connected, or Stagewatch stuck: the module drops its frame), from a Stagewatch that sends no verdict, and for the stuck answer.
+ * Unknown is never read as ready.
+ */
+export function networkReady(s: Snapshot | null): 'yes' | 'no' | 'unknown' {
+	const n = s?.network
+	if (!n || typeof n.ready !== 'boolean' || n.stuck === true) return 'unknown'
+	return n.ready ? 'yes' : 'no'
+}
+
 export function deriveVariables(s: Snapshot | null, connected: boolean, config: ShowConfig = EMPTY_CONFIG): VariableValues {
 	if (!s) {
 		return {
@@ -344,6 +567,15 @@ export function deriveVariables(s: Snapshot | null, connected: boolean, config: 
 			time: connected ? '--:--' : 'OFFLINE',
 			time_short: connected ? '--:--' : 'OFF',
 			state: connected ? 'unknown' : 'offline',
+			// No frame is no verdict: never the last one heard.
+			network_ready: 'unknown',
+			// Nor a desk: nothing is said to wait.
+			desk_pending: '',
+			desk_next_id: '',
+			desk_next_from: '',
+			desk_next_target: '',
+			desk_next_line: '',
+			desk_next_risk: '',
 		}
 	}
 	const abs = Math.abs(s.seconds)
@@ -413,6 +645,22 @@ export function deriveVariables(s: Snapshot | null, connected: boolean, config: 
 		vt_title: s.playout?.title ?? '',
 		vt_remaining: s.playout ? formatShort(s.playout.remaining) : '',
 		vt_seconds: s.playout?.remaining ?? 0,
+		vt_source: s.playout?.source ?? '',
+		vt_link: s.playout?.link ?? '',
+		// ---- the room's verdict (2.21): the counts only beside a verdict
+		network_ready: networkReady(s),
+		network_red: networkReady(s) === 'unknown' ? '' : (s.network?.red ?? 0),
+		network_amber: networkReady(s) === 'unknown' ? '' : (s.network?.amber ?? 0),
+		// ---- the windows Stagewatch controls (2.22): opened on a screen (any light but grey), and amber or red
+		windows_open: windowsOf(s).filter((w) => w.light !== 'grey').length,
+		windows_attention: windowsOf(s).filter((w) => isAttention(w.light)).length,
+		// ---- the approval desk (2.21's frame block, 2.22's keys): how many wait and the oldest
+		desk_pending: deskPending(s),
+		desk_next_id: deskNext(s)?.id ?? '',
+		desk_next_from: deskNext(s)?.from ?? '',
+		desk_next_target: deskNext(s)?.target ?? '',
+		desk_next_line: deskNext(s)?.line ?? '',
+		desk_next_risk: deskNext(s)?.risk ?? '',
 		// ---- schedule recovery
 		hard_out: s.hardOut ?? '',
 		hard_out_margin: s.hardOutMargin == null ? '' : signed(s.hardOutMargin),
@@ -520,7 +768,10 @@ export function feedbacksAffected(prev: Snapshot | null, next: Snapshot | null, 
 	if (!same(prev.signals, next.signals)) add('cue_waiting', 'dept_state', 'standing_by', 'message_ack')
 	if (prev.hardOutMargin !== next.hardOutMargin) add('hard_out_risk')
 	if (!same(prev.slides, next.slides)) add('pace')
-	if (!same(prev.playout, next.playout)) add('vt_running')
+	if (!same(prev.playout, next.playout)) add('vt_running', 'vt_link')
+	if (!same(prev.network, next.network)) add('network_not_ready')
+	if (!same(prev.windows, next.windows)) add('window_state', 'window_holding')
+	if (!same(prev.desk, next.desk)) add('desk_waiting')
 	if (prev.preview !== next.preview) add('preview')
 	if (prev.qaPending !== next.qaPending || prev.qaQueued !== next.qaQueued) add('qa_waiting')
 	if (!same(prev.timings, next.timings)) add('item_late')

@@ -9,6 +9,7 @@ import type {
 import { COLORS } from './feedbacks.js'
 import type ModuleInstance from './main.js'
 import type { ModuleSchema } from './main.js'
+import { PLAYOUT_FEATURE, playoutOffered } from './state.js'
 
 const HOLD_MS = 1000
 
@@ -95,6 +96,20 @@ export function UpdatePresets(self: ModuleInstance): void {
 			feedbacks: [{ feedbackId: 'phase_color', options: { target: 'bg_alert' } }],
 		}),
 		simple('show_tod', 'Time of day', { style: style(v('time_of_day'), { size: '14' }), steps: [], feedbacks: [] }),
+		simple('show_doors', 'Ready for doors', {
+			// Green only from a verdict that says ready, with how many rows are amber (to look at, never blocking), so a green key is
+			// in step with the page and the desk; amber with no verdict, red (the later feedback) when a row is red.
+			style: style(`DOORS\nREADY\n${v('network_amber')} amber`, { size: '14', bgcolor: COLORS.green }),
+			steps: [],
+			feedbacks: [
+				{ feedbackId: 'network_not_ready', options: { unknown: true }, style: { bgcolor: COLORS.amber, color: COLORS.black, text: 'DOORS\nUNKNOWN' } },
+				{
+					feedbackId: 'network_not_ready',
+					options: { unknown: false },
+					style: { bgcolor: COLORS.red, color: COLORS.white, text: `NOT\nREADY\n${v('network_red')} red` },
+				},
+			],
+		}),
 		simple('show_link', 'Connection status', {
 			style: style('STAGE\nWATCH\nOFFLINE', { size: '14', bgcolor: COLORS.red }),
 			steps: [],
@@ -369,7 +384,7 @@ ${v('standing_by')} SB`, { size: '14', bgcolor: COLORS.darkgrey }),
 				{ feedbackId: 'pace', options: { pace: 'ahead' }, style: { bgcolor: COLORS.blue, color: COLORS.white } },
 			],
 		}),
-		simple('show_vt', 'Video (VT) countdown from vMix (display)', {
+		simple('show_vt', 'Video (VT) countdown from vMix or a playout link (display)', {
 			style: style(`VT\n${v('vt_remaining')}`, { size: '18' }),
 			steps: [],
 			feedbacks: [
@@ -483,11 +498,79 @@ ${v('standing_by')} SB`, { size: '14', bgcolor: COLORS.darkgrey }),
 			feedbacks: [{ feedbackId: 'roll', options: {}, style: { bgcolor: COLORS.green, color: COLORS.white, text: `ROLLING\n${v('rundown')}` } }],
 			keywords: ['roll', 'auto', 'clock', 'unattended', 'running order'],
 		}),
-		simple('screens_identify', 'Screens: identify all', {
+		simple('screens_identify', 'Screens: identify all browser screens', {
 			style: style('FIND\nSCREENS', { size: '14', bgcolor: COLORS.darkgrey }),
 			steps: press('screen_identify', { who: '' }),
 			feedbacks: [],
 			keywords: ['screens', 'identify', 'find', 'tv', 'tablet'],
+		}),
+		simple('windows_hold_toggle', 'Windows: holding page on every window (toggle)', {
+			style: style('HOLD\nWINDOWS', { size: '14', bgcolor: COLORS.darkgrey }),
+			steps: press('window_hold', { window: '', how: 'toggle', value: '' }),
+			feedbacks: [{ feedbackId: 'window_holding', options: { window: '' }, style: { bgcolor: COLORS.violet, color: COLORS.white, text: 'HOLDING\nWINDOWS' } }],
+			keywords: ['windows', 'holding', 'hold', 'standby', 'audience', 'screens'],
+		}),
+		simple('windows_identify', 'Windows: identify all', {
+			style: style('FIND\nWINDOWS', { size: '14', bgcolor: COLORS.darkgrey }),
+			steps: press('window_identify', { window: '' }),
+			feedbacks: [],
+			keywords: ['windows', 'identify', 'find', 'tv', 'obs', 'vmix'],
+		}),
+		// 2.22: a window's light on a key. The press toggles its holding page; amber needs a look (switching, link lost, could not
+		// show), green shows what it was sent, violet holds. Grey (dark) is a window nobody has opened.
+		simple('window_lobby', 'Windows: lobby — its light, press for the holding page (toggle)', {
+			style: style('LOBBY', { size: '14', bgcolor: COLORS.darkgrey }),
+			steps: press('window_hold', { window: 'lobby', how: 'toggle', value: '' }),
+			feedbacks: [
+				{ feedbackId: 'window_state', options: { window: 'lobby', state: 'green', app: '' }, style: { bgcolor: COLORS.green, color: COLORS.white, text: 'LOBBY\n✓' } },
+				{ feedbackId: 'window_holding', options: { window: 'lobby' }, style: { bgcolor: COLORS.violet, color: COLORS.white, text: 'LOBBY\nHOLD' } },
+				{ feedbackId: 'window_state', options: { window: 'lobby', state: 'attention', app: '' }, style: { bgcolor: COLORS.amber, color: COLORS.black, text: 'LOBBY\n△' } },
+			],
+			keywords: ['windows', 'window', 'lobby', 'light', 'state', 'holding', 'tv'],
+		}),
+		simple('windows_attention', 'Windows: how many need a look (display)', {
+			style: style(`WINDOWS\n${v('windows_open')} open`, { size: '14', bgcolor: COLORS.darkgrey }),
+			steps: [],
+			feedbacks: [
+				{ feedbackId: 'window_state', options: { window: '', state: 'attention', app: '' }, style: { bgcolor: COLORS.amber, color: COLORS.black, text: `WINDOWS\n${v('windows_attention')} △` } },
+			],
+			keywords: ['windows', 'attention', 'lost', 'amber', 'status'],
+		}),
+		// A withdraw ends what the app shows of the window at once, so it runs on a 1 s hold, never a tap. Lit while lobby is granted.
+		simple('window_withdraw_lobby', "Windows: withdraw lobby's grants (hold 1 s)", {
+			style: style('WITHDRAW\nLOBBY\nhold', { size: '7', bgcolor: COLORS.darkgrey }),
+			steps: [
+				{
+					down: [],
+					up: [],
+					[HOLD_MS]: { options: { runWhileHeld: true }, actions: [{ actionId: 'window_grant', options: { what: 'withdraw', window: 'lobby', app: '' } }] },
+				},
+			],
+			feedbacks: [
+				{ feedbackId: 'window_state', options: { window: 'lobby', state: 'granted', app: '' }, style: { bgcolor: COLORS.blue, color: COLORS.white, text: 'WITHDRAW\nLOBBY\n■ granted' } },
+			],
+			keywords: ['windows', 'grant', 'withdraw', 'patterns', 'playmap', 'show app'],
+		}),
+		// 2.22: the approval desk from a deck. Amber while a proposal waits, red when the oldest is high (approve takes a second press
+		// within 3 s), dark grey while Stagewatch takes no desk decision from this deck (ACCESS).
+		simple('desk_approve_next', 'Desk: approve the oldest proposal (high: press twice)', {
+			style: style(`APPROVE\n${v('desk_next_id')}\n${v('desk_next_risk')}`, { size: '7', bgcolor: COLORS.darkgrey }),
+			steps: press('desk_approve'),
+			feedbacks: [
+				{ feedbackId: 'desk_waiting', options: { high: false }, style: { bgcolor: COLORS.amber, color: COLORS.black } },
+				{ feedbackId: 'desk_waiting', options: { high: true }, style: { bgcolor: COLORS.red, color: COLORS.white } },
+				{ feedbackId: 'desk_shut', options: {}, style: { bgcolor: COLORS.grey, color: COLORS.darkgrey, text: 'DESK\nnot from here' } },
+			],
+			keywords: ['desk', 'approve', 'proposal', 'peer', 'show app', 'approval'],
+		}),
+		simple('desk_reject_next', 'Desk: reject the oldest proposal', {
+			style: style(`REJECT\n${v('desk_next_id')}\n${v('desk_pending')} waiting`, { size: '7', bgcolor: COLORS.darkgrey }),
+			steps: press('desk_reject', { why: '' }),
+			feedbacks: [
+				{ feedbackId: 'desk_waiting', options: { high: false }, style: { bgcolor: COLORS.blue, color: COLORS.white } },
+				{ feedbackId: 'desk_shut', options: {}, style: { bgcolor: COLORS.grey, color: COLORS.darkgrey, text: 'DESK\nnot from here' } },
+			],
+			keywords: ['desk', 'reject', 'proposal', 'approval'],
 		}),
 		simple('ltc_chase', 'LTC in: timer follows timecode (toggle)', {
 			style: style(`LTC
@@ -568,6 +651,47 @@ ${v('ltc')}`, { size: '7', bgcolor: COLORS.darkgrey }),
 		feedbacks: [],
 	})
 
+	// 2.20: playout links — the clip on air with no link named and on each link the config names. A key is blue while what its press
+	// reaches feeds the VT (with no link named, Stagewatch takes the only link switched on, else the link feeding the VT: so any link
+	// feeding it), and red in that clip's last 10 s while it runs; never lit by vMix, which no playout press reaches. Only where the
+	// actions are offered (the licence carries playout), so no key names an action Companion doesn't know. Each link's ids sit under
+	// `playout_link_`, the unnamed set's under `playout_vt_`, so no link's name (`vt` among them) can give two keys one id.
+	const playoutKeys: string[] = []
+	if (playoutOffered(cfg, self.configHeard)) {
+		const blue = { bgcolor: COLORS.blue, color: COLORS.white }
+		const red = { bgcolor: COLORS.red, color: COLORS.white }
+		const transport = (id: string, name: string, link: string, label: string, what: string, text: string) =>
+			simple(id, name, {
+				style: style(`${label}\n${text}`, { size: '14', bgcolor: COLORS.darkgrey }),
+				steps: press('playout_transport', { link, what, seconds: 10, at: '0:00' }),
+				feedbacks: [
+					{ feedbackId: 'vt_link', options: { link, running: false, last: 0 }, style: blue },
+					{ feedbackId: 'vt_link', options: { link, running: true, last: 10 }, style: red },
+				],
+				keywords: ['playout', 'vt', 'video', 'clip', 'patterns', 'playmap', what],
+			})
+		const sets: [string, string, string, string][] = [
+			['', 'playout_vt', "no link named (the only link, else the one feeding the VT)", 'VT'],
+			...(cfg.playoutLinks ?? []).map((l): [string, string, string, string] => [l.name, `playout_link_${l.name}`, l.label || l.name, l.name.toUpperCase()]),
+		]
+		for (const [link, key, who, label] of sets) {
+			playoutKeys.push(
+				transport(`${key}_last10`, `Playout: ${who} — clip to its last 10 s`, link, label, 'end', link ? 'LAST 10s' : `LAST 10s\n${v('vt_remaining')}`),
+				transport(`${key}_pause`, `Playout: ${who} — pause the clip`, link, label, 'pause', '⏸ PAUSE'),
+				transport(`${key}_play`, `Playout: ${who} — play the clip on`, link, label, 'play', '▶ PLAY'),
+				transport(`${key}_restart`, `Playout: ${who} — restart the clip`, link, label, 'restart', '↺ TOP'),
+			)
+		}
+		playoutKeys.push(
+			simple('playout_answer', 'Playout: the last answer (display)', {
+				style: style(`ANSWER\n${v('playout_answer')}`, { size: '7', bgcolor: COLORS.darkgrey }),
+				steps: [],
+				feedbacks: [],
+				keywords: ['playout', 'answer', 'receipt', 'refused'],
+			}),
+		)
+	}
+
 	// Dim Production-only keys on lower licences, so nobody presses a key that won't work.
 	const lockAll = (ids: string[], feature: string): void => {
 		for (const id of ids) {
@@ -579,7 +703,7 @@ ${v('ltc')}`, { size: '7', bgcolor: COLORS.darkgrey }),
 	lockAll(['cue_wrap', 'cue_finish', 'cue_slow', 'cue_buzz', 'cue_call_next', 'cue_podium_ack', 'cue_waiting', 'dept_standby_t', 'dept_go_t', 'all_go'], 'crewcues')
 	lockAll(['show_forecast'], 'forecast')
 	lockAll(['advice_1', 'advice_2', 'advice_3'], 'assistant')
-	lockAll(['show_vt'], 'vmix')
+	lockAll(['show_vt', ...playoutKeys], PLAYOUT_FEATURE)
 	lockAll(['listen'], 'speech')
 	lockAll(['rooms'], 'multiroom')
 	lockAll(['report'], 'fullreport')
@@ -643,7 +767,8 @@ ${v('ltc')}`, { size: '7', bgcolor: COLORS.darkgrey }),
 		{
 			id: 'outputs',
 			name: 'Outputs, NDI & 3D',
-			description: 'Open, key or close the speaker output and switch NDI — lit while active. Greyed when the licence doesn\'t include it.',
+			description:
+				"Open, key or close the speaker output and switch NDI — lit while active. Greyed when the licence doesn't include it. The windows Stagewatch controls: holding page, identify, a window's light (the lobby key: rename the window in its options), how many need a look, and withdrawing a window's grants (hold 1 s). The approval desk: approve or reject the oldest proposal (a high one takes a second press), greyed while Stagewatch takes no desk decision from this deck.",
 			definitions: outputs,
 		},
 		{
@@ -673,5 +798,13 @@ ${v('ltc')}`, { size: '7', bgcolor: COLORS.darkgrey }),
 		{ id: 'speaker', name: 'Speaker cues & presentation', definitions: [...speakerKeys, 'timer_ring'] },
 		{ id: 'qa', name: 'Q&A, report & rooms', definitions: [...qa, qaAnswered] },
 	]
+	if (playoutKeys.length > 0)
+		structure.push({
+			id: 'playout',
+			name: 'Playout links (Patterns, PlayMap)',
+			description:
+				"The clip on air with no link named (the only link switched on, else the one feeding the VT) and on each of Stagewatch's playout links: blue while what the key reaches feeds the VT, red in its last 10 s. What Stagewatch and the peer answer each press is in the log and on the answer key. For a PlayMap playlist item or a Patterns cue, use the Playout: GO and cue actions.",
+			definitions: playoutKeys,
+		})
 	self.setPresetDefinitions(structure, presets)
 }
