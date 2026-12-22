@@ -77,6 +77,22 @@ CI (`.github/workflows/ci.yml`): `build-test-package` and `smoke` on Windows, `l
 workflows and PageShot), `interop` (tools/test.sh interop at the siblings' pins), and `release` on a `v*` tag once all
 four are green; `interop-heads.yml` runs the interop lane nightly at the siblings' heads, a drift report that gates nothing.
 
+## Checks that fit the change
+
+The maintainer's rule (2026-12-22). A small fix does not wait for every lane; `main` and a release always do.
+
+| The change | Before its commit | Before `main` or a release |
+|---|---|---|
+| Papers and words | the tests that read that paper | nothing more |
+| A tool or a CI script | that tool's build and its self-check | nothing more |
+| A small fix inside one project | `tools/test.sh build` and the lane that covers it (`unit` for anything the suite reads) | every lane, in CI |
+| Shared code: the core, the wire, rendering, threads, settings on disk | `tools/test.sh` whole, and `interop` where a peer can see it | every lane, in CI |
+
+- CI runs on `main`, on pull requests, on tags and by hand, not on a push to a working branch: run it by hand on the branch, and
+  read it before anything goes onto `main`. A red run is mended before the next unit.
+- In doubt, the change is shared. A fault CI alone finds earns a local test that would have found it.
+- No test is skipped, disabled or weakened by this: it says when each is run, never whether.
+
 ## Where things live
 
 | What | Where |

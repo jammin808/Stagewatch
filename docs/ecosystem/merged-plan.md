@@ -339,7 +339,7 @@ browser engine Patterns uses, and the reuse of the scanner's decoder for E6, are
 
 ---
 
-## 10. A proposal: checks that fit the change
+## 10. Checks that fit the change (adopted 2026-12-22)
 
 The owner asked whether small fixes need every suite. **They do not, if CI keeps running everything.** Measured on this bench and in CI on 2026-12-22:
 PlayMap's suites take 2 m 10 s (Core), 1 m 9 s (Render), 9 m 40 s (Engine), 1 m 55 s (App) and 54 s (Net), and a push to it 15 to 23 minutes of CI
@@ -352,10 +352,11 @@ whatever changed. Patterns' push takes about 30 minutes, nearly all of it the Ap
 | A small fix inside one project | the build, the touched classes' tests, that project's suite | every suite |
 | Shared code: the core, the wire, rendering, threads, settings on disk | every suite that can reach it | every suite |
 
-- CI runs every suite on every push, as now, and is read before anything goes onto `main`. A red run is mended before the next unit.
+- CI runs every suite on every push, as now (Stagewatch's runs by hand on a working branch), and is read before anything goes onto `main`. A red run is mended before the next unit.
 - Small commits are pushed together. No test is skipped, disabled or weakened, and a fault found by CI alone earns a local test.
 - **Not proposed:** leaving CI out for papers. It saves machine time, not waiting time, and some papers are held to the code by tests.
-- The briefs' wording is the owner's. Until they say yes, the briefs hold as written.
+- The owner said yes on 2026-12-22. The rule is in the briefs of Patterns, PlayMap and Stagewatch, which now hold it. AGMessage's brief is its own
+  session's: it still asks for `npm run check` and the browser smoke before every commit.
 
 # Annex A. E1's brief: the heartbeat with no round trip
 

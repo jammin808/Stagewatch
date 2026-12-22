@@ -313,6 +313,9 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   control of hardware, could a fine tuning timing adjustment feature be useful?" Answered as E18: useful in whole refreshes, no cure for a tear or a
   slip. It waits on the owner's word.
 
+- On checks (2026-12-22): asked "Shall I adopt the lighter checks for small fixes?", "Adopt lighter checks". §10 of the merged plan is the rule, written
+  into the briefs of Patterns, PlayMap and Stagewatch.
+
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
 user.email). The AUTHOR follows the repo: Stagewatch --author="jammin808 <b.rohleder@gmail.com>"; Patterns
