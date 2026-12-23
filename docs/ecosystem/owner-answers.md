@@ -316,6 +316,9 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
 - On checks (2026-12-22): asked "Shall I adopt the lighter checks for small fixes?", "Adopt lighter checks". §10 of the merged plan is the rule, written
   into the briefs of Patterns, PlayMap and Stagewatch.
 
+- On long names (2026-12-22): asked "Should a name that's still too long at 40% size keep shrinking until it fits?", "Keep the 40% limit". E13 keeps
+  the floor; the desk names a name that runs past its box before doors.
+
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
 user.email). The AUTHOR follows the repo: Stagewatch --author="jammin808 <b.rohleder@gmail.com>"; Patterns

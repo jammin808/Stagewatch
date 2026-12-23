@@ -1339,8 +1339,8 @@ too.
     decide), Settings saying with HTTPS off that apps cannot link with keys, the wrong-proof table and LINK counts on the desk, in
     the context and the AI facts, the reply bound and a side call's `X-Request-Id`.
   - **What the lane does not prove yet**: PlayMap drawing and withdrawing a window (S5.2, S5.3, its PM-W), Patterns asking for a
-    window itself (`NODES ASK WINDOW`), AGMessage's stuck row (S6.2c) and keyed rows, PlayMap's P3 timer row, AGMessage 0.6.0
-    (another session's branch; the pin stays at 0.5.0), and anything of Windows, a GPU, a display or a real network.
+    window itself (`NODES ASK WINDOW`), AGMessage's stuck row (S6.2c) and keyed rows, PlayMap's P3 timer row (*since then (E5.3):* row
+    S2.1e reads it), AGMessage 0.6.0 (another session's branch; the pin stays at 0.5.0), and anything of Windows, a GPU, a display or a real network.
   - **Words owed to the contract, for Show Bus 1.4's edit**: `refs.sharedProposal` as a string (§3 words refs "by number"), the
     scope word above, and the black end on a later reconnect. AGMessage's copy of 1.3 has not landed, so the Landed line still
     names Stagewatch, Patterns and Mapper.
@@ -1523,7 +1523,8 @@ What each unit moved to another, and left, as written when it landed (*since the
     `@<Patterns' id>` and one from `link:stagewatch` to `@<the rig's id>`. Each row is in its link item's light, and the item
     says "not proved" (both links level 0, the id a hello's). The timer row, P3's `@<Stagewatch's id>/timer -feeds->
     output:<id>`, is not read yet. The lane's PlayMap runs headless on null backends with no project output drawing a
-    `timer:` source, and giving it one is more than one assertion.
+    `timer:` source, and giving it one is more than one assertion. *Since then (E5.3):* row S2.1e reads it, with
+    the output of PlayMap's new project given that source for the row alone.
   - **S4.3 read a stale context, a race in the row, now closed.** The rig builds its context once a second, so a context read
     just after both links paired could still say them "connecting", grey, against records already amber. The first run at the
     new pins failed so. The row now reads link items only from a context the rig built after both links were read paired. It
@@ -1547,7 +1548,7 @@ What each unit moved to another, and left, as written when it landed (*since the
   - **What it still does not prove.** Patterns at level 1 (it offers no LINK at its head), so no Patterns link is green. *Since then
     (SW22.11):* at Patterns' fb56b4e its link is level 1, proved both ways, with no Trust press; it is amber, not green, by the
     verdict's scope word (below, "The lane at Patterns' Round 96"). PlayMap's
-    P3 timer row (above). AGMessage 0.6.0, which is another session's branch and not
+    P3 timer row (above; *since then (E5.3):* read, row S2.1e). AGMessage 0.6.0, which is another session's branch and not
     its main; its pin stays at 0.5.0. PlayMap's early STATE still
     marks `malformed` (the finding under "The VT rows"; *since then (SW22.11p):* closed at Mapper 031c9a3, S4.2 reading no
     `malformed` flag and no count). And everything the paragraph above lists as not proved.
@@ -1952,8 +1953,9 @@ enrolled key is sealed by the same `ProtectedKey` that the DPAPI check holds; it
   the default setup, prove the code inside TLS and so enrol — and the link would then stand at `follow` from its first redial until
   Patterns' operator raises the key. Today only a link set to `wss`, pinned or floored takes that path, by the operator's choice.
 - **What the lane does not prove yet**: S4.8, a GO caught by a one-way loss (unconfirmed, then RECEIPTS, then applied, run once),
-  waits for a netfilter step in `lan.py`, and is held against the scripted peer meanwhile; S4.7 on a CI runner's kernel (one without
-  `CONFIG_INET_DIAG_DESTROY` fails it in its words), since Stagewatch's CI runs the lane only on main; nothing of S14 over the real
+  waits for a netfilter step in `lan.py`, and is held against the scripted peer meanwhile (*since then (E5.2):* S4.9 loses a GO's
+  answer on PlayMap's link, which keeps no receipts; S4.8 is still open, below, "The merged plan's lane rows"); S4.7 on a CI
+  runner's kernel (one without `CONFIG_INET_DIAG_DESTROY` fails it in its words; *since then:* it passed there, `main`'s run 12); nothing of S14 over the real
   link; PlayMap at level 1; AGMessage 0.6.0 (another session's branch; the pin stays at 0.5.0); and anything of Windows, a GPU, a
   display or a real network. 2.22's list (*What the lane does not prove yet*, above) stands otherwise.
 - **Open, for a later mends unit: the e2e lane's browser page-frame checks** (`tests/e2e/pages.e2e.cjs`'s "draws a frame … inside a
@@ -2209,7 +2211,8 @@ What each unit moved to another, and left, as written when it landed (*since the
     reports to Stagewatch is said after the reveal, so the receipt is honest; only the page's own `data-showing` attribute can
     lead the reveal by those two frames (noted, not changed: no product change in this unit).
   - **Still open.** The one-way-loss GO (S4.8) waits for a netfilter step; a CI runner's kernel without
-    `CONFIG_INET_DIAG_DESTROY` would fail S4.7 in its words (not proved here: Stagewatch's CI runs the lane only on main).
+    `CONFIG_INET_DIAG_DESTROY` would fail S4.7 in its words (not proved here;
+    *since then:* the runner's kernel has it, S4.7 passed in `main`'s run 12).
     Patterns' hello still says no `cap peerlink` (its 98.10), and PlayMap offers no LINK (PM-9b).
 
 ## The Eye sees Stagewatch as it is: the context by Show Bus §6 P1–P8 (2.24) — the units, upgrade notes, the release, and what this release did not do
@@ -3072,6 +3075,51 @@ crafted master licence file rejected, and an owner-only file and its backup writ
 - **The 2.24 papers (SW24.2).** REMOTE.md's 2.24 section (each item and row, and what a reader may rely on), NODES.md §4's context
   and node links and §6–§7's level-0 items, FEATURES.md's 2.24 entry, README.md's index and release line, ECOSYSTEM.md's roadmap
   and lane lines, and this section; no code. The version stays 2.16.0 in the tree, as `release.ps1` moves it on the PC.
+
+## The merged plan's lane rows (E5, `docs/ecosystem/merged-plan.md`)
+
+Lane rows alone: nothing of the product changed.
+
+- **A GO whose answer is lost (E5.2, row S4.9).** The first lane row in which a real peer ran a GO and Stagewatch never heard so.
+  - **How the answer is lost and the GO is not.** `tests/interop/lib/cutter.cjs` (E5.1) relays the VT rig's link to PlayMap's wire on
+    the switch. PlayMap answers a line after it has run it, so once the answer's first bytes are at the relay the GO has run; the relay
+    forwards none of that line and ends both sockets. `lan.py`'s `drop` and `cable` cannot do this: they race an answer that takes less
+    than a millisecond, and a cable cuts both ways. Level-0 pairing signs no address, so neither app can tell the relay is there.
+  - **What it holds.** One advance, read from PlayMap (its STATE's item and `show.lastGo`, its journal's one row for the line);
+    `unconfirmed`, read from Stagewatch (the receipt's stage and effect, the record's count); no repeat, read from the relay (one GO
+    over every connection).
+  - **How long it looks for a repeat.** Until the link has asked PlayMap `WHOAMI` a second time since it paired again: it asks every 5 s,
+    the longest of the periods at which it writes by itself, so what it might send as it comes back or on one of those has had its turn.
+    Then a later pause is applied, and as the link writes in order, whatever it sent by then is at the relay. The relay and PlayMap are
+    read once more when that rig is stopped. A repeat set for later than that (a wait of its own of 10 s, say) the row would not see.
+  - **What PlayMap's item alone would not show.** A GO sent again carries the old `EXPECT`, which PlayMap refuses, so its list would
+    still stand on the second item. The relay's count and PlayMap's journal, which keeps refused lines too, are what catch it.
+  - **What it leaves open: S4.8.** PlayMap's link stands at level 0 and keeps no receipts, so a lost answer there ends at `unconfirmed`,
+    rightly. S4.8 asks the rest of Patterns' link: `RECEIPTS` after the redial, then applied, run once. That link runs inside TLS, where
+    a relay sees no lines, so S4.8 still waits for the netfilter step.
+  - **The runs.** The LAN lane with the row, whole, green the first time: 49 of 49, S4.9 in 1.3 s, PlayMap's link paired again 0.5 s
+    after the cut. Then each fault put in alone and taken out, the row red each time: the relay forwarding the answer before it cuts
+    (the receipt `applied`); the relay cutting before PlayMap has the GO (no answer to lose; with an answer made up in its place,
+    PlayMap's list still on the first item, and with that check left out its last GO still the one before); the link sending its
+    unconfirmed command again once paired (PlayMap's journal holding a second row, refused; with that check left out, two GOs at the
+    relay); a receipt that calls an unconfirmed outcome applied (its stage). With the faults out the row is green again.
+    At first the row read the relay as soon as the link was back, and a link that sends the command again 2 s after it goes
+    unconfirmed passed it. Now that it waits for the second `WHOAMI` it takes 6 to 7 s, and such a link is red at 0.7, 2 and 4.5 s (two
+    GOs at the relay).
+- **PlayMap's timer row (E5.3, row S2.1e).** Show Bus §6's P3 between two real apps: what PlayMap shows from the rig is a row of its
+  own context, named at the rig's own item.
+  - **What it holds.** A new project's one output is given `timer:stagewatch` on PlayMap's wire, and its context then has exactly one
+    row that starts at a timer, `@<the rig's id>/timer` feeds `output:op_1`, in its link item's light; the rig's own context carries
+    `timer`, so the row's far end is a thing the rig says it has. No such row stands before, and none once the output shows its canvas
+    again. An output of a headless node on null backends is enough, as the row is drawn from the project's output and never from a frame.
+  - **The runs.** Green the first time (the row there 15 ms after PlayMap's OK, gone 3 ms after the next); red with the output given a
+    colour instead (no row), and with the id expected without its `@`; both taken out.
+- **The first nightly run at the siblings' heads (2026-12-23, `main` at 7d861c9) is red, by one cause.** AGMessage's head is 0.5.1, which
+  calls a link with no key `viewing`; the lane gives AGMessage no key and asks every link to be live. Every row that asks it is red: on the
+  LAN S4.7, S6.1, S6.1b, S3.8, S3.9 and S8.4, on the laptop S1c.1 and S1c.3, offline S1b.1, and S7.4 behind them in each. S4.7 fails there
+  before its drop, not by the runner's kernel. Patterns' and PlayMap's heads were in the same run and no red row names either. It gates
+  nothing, and stays red each night until E5.4: the lane at AGMessage 0.5.1, with a key of its own or its rows reading `viewing`, the owner's
+  to say.
 
 ## Lab line LB-1 — finding apps on one machine with no network (Show Bus 1.4's carrier)
 

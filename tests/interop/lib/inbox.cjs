@@ -1,6 +1,7 @@
 // Lines kept in arrival order, each with the time it arrived, and waits for the first one (from an index on) that passes a
 // test. A wait that ends unanswered says what it waited for and the last lines it saw, which are already redacted where the
-// capture redacts (lib/proc.cjs), so its words carry nothing the logs do not.
+// capture redacts (lib/proc.cjs), so its words carry nothing the logs do not. Every other wait of the lane is bounded the same
+// way: a poll (until), and a promise held to a time (within).
 'use strict';
 
 class Inbox {
@@ -70,4 +71,11 @@ async function until(fn, ms, what) {
   }
 }
 
-module.exports = { Inbox, until, fatal, sleep };
+/** What `promise` gives, within ms; else an error naming `what`. Its own rejection comes through in its own words. */
+function within(promise, ms, what) {
+  let timer = null;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`no ${what} within ${ms} ms`)), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+module.exports = { Inbox, until, within, fatal, sleep };

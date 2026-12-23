@@ -594,7 +594,7 @@ lands, so a working tree holds at most the one unit in progress. AGMessage stays
   `/module.log`: stages' scratch copies, no secret in them) could not be removed from the session; they are in no repository.
 - **Stagewatch:** `stuck` is not offered until measured; the 429 bounds are chosen, not measured; the sleeps SW22.11m left
   (its list is in `docs/WHATS_NEXT.md`); the e2e page-frame checks under load.
-- **The interop lane does not prove yet:** PlayMap's timer row, AGMessage 0.6.0, the one-laptop race of PlayMap's greeting.
+- **The interop lane does not prove yet:** AGMessage 0.6.0, the one-laptop race of PlayMap's greeting.
 - **Patterns:** OPEN L108–L114.
 
 ### AGMessage
