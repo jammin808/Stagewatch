@@ -1955,7 +1955,7 @@ enrolled key is sealed by the same `ProtectedKey` that the DPAPI check holds; it
 - **What the lane does not prove yet**: S4.8, a GO caught by a one-way loss (unconfirmed, then RECEIPTS, then applied, run once),
   waits for a netfilter step in `lan.py`, and is held against the scripted peer meanwhile (*since then (E5.2):* S4.9 loses a GO's
   answer on PlayMap's link, which keeps no receipts; S4.8 is still open, below, "The merged plan's lane rows"); S4.7 on a CI
-  runner's kernel (one without `CONFIG_INET_DIAG_DESTROY` fails it in its words), since Stagewatch's CI runs the lane only on main; nothing of S14 over the real
+  runner's kernel (one without `CONFIG_INET_DIAG_DESTROY` fails it in its words; *since then:* it passed there, `main`'s run 12); nothing of S14 over the real
   link; PlayMap at level 1; AGMessage 0.6.0 (another session's branch; the pin stays at 0.5.0); and anything of Windows, a GPU, a
   display or a real network. 2.22's list (*What the lane does not prove yet*, above) stands otherwise.
 - **Open, for a later mends unit: the e2e lane's browser page-frame checks** (`tests/e2e/pages.e2e.cjs`'s "draws a frame … inside a
@@ -2211,7 +2211,8 @@ What each unit moved to another, and left, as written when it landed (*since the
     reports to Stagewatch is said after the reveal, so the receipt is honest; only the page's own `data-showing` attribute can
     lead the reveal by those two frames (noted, not changed: no product change in this unit).
   - **Still open.** The one-way-loss GO (S4.8) waits for a netfilter step; a CI runner's kernel without
-    `CONFIG_INET_DIAG_DESTROY` would fail S4.7 in its words (not proved here: Stagewatch's CI runs the lane only on main).
+    `CONFIG_INET_DIAG_DESTROY` would fail S4.7 in its words (not proved here;
+    *since then:* the runner's kernel has it, S4.7 passed in `main`'s run 12).
     Patterns' hello still says no `cap peerlink` (its 98.10), and PlayMap offers no LINK (PM-9b).
 
 ## The Eye sees Stagewatch as it is: the context by Show Bus §6 P1–P8 (2.24) — the units, upgrade notes, the release, and what this release did not do
@@ -3113,6 +3114,12 @@ Lane rows alone: nothing of the product changed.
     again. An output of a headless node on null backends is enough, as the row is drawn from the project's output and never from a frame.
   - **The runs.** Green the first time (the row there 15 ms after PlayMap's OK, gone 3 ms after the next); red with the output given a
     colour instead (no row), and with the id expected without its `@`; both taken out.
+- **The first nightly run at the siblings' heads (2026-12-23, `main` at 7d861c9) is red, by one cause.** AGMessage's head is 0.5.1, which
+  calls a link with no key `viewing`; the lane gives AGMessage no key and asks every link to be live. Every row that asks it is red: on the
+  LAN S4.7, S6.1, S6.1b, S3.8, S3.9 and S8.4, on the laptop S1c.1 and S1c.3, offline S1b.1, and S7.4 behind them in each. S4.7 fails there
+  before its drop, not by the runner's kernel. Patterns' and PlayMap's heads were in the same run and no red row names either. It gates
+  nothing, and stays red each night until E5.4: the lane at AGMessage 0.5.1, with a key of its own or its rows reading `viewing`, the owner's
+  to say.
 
 ## Lab line LB-1 — finding apps on one machine with no network (Show Bus 1.4's carrier)
 

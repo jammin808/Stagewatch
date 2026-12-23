@@ -116,10 +116,11 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 | E17 | Patterns, then PlayMap | IMAG: a camera to the room's screen, measured and then shortened | a capture card and a camera (O7) | S to measure |
 | E18 | PlayMap, then Patterns | Output timing by hand: a picture delay per output, set by eye against a moving pattern | nothing to build; two real displays to prove | S |
 
-**Landed (2026-12-22):** E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511
-(Annex B). E0: PlayMap's `main` holds its branch (`17df79e7`); Patterns' `main` holds its branch to `bb35e29` (`4a9bcc9`), and takes Round 102
-(`fa8a4dd`) once its Linux suites are green: on Windows' own WebView2 its page gave 64 frames a second, and a second start was refused as found.
-Stagewatch's waits for run 51182822680, after three faults in its checks that only Windows and an IPv6 machine show (`80a7f41`). Next: E13.
+**Landed (to 2026-12-23):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it), each
+with its CI green. E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B).
+E5.1 to E5.3 are on Stagewatch's working branch: the relay, row S4.9 and row S2.1e. E5.4, AGMessage's current version, waits for the owner's
+word on its key; until then the nightly run at the siblings' heads is red by AGMessage 0.5.1 alone (`docs/WHATS_NEXT.md`). E13 is built on
+Patterns' working branch as Round 103 and goes onto `main` once its online run is green. E6 is being built. E4 waits for the owner.
 
 ### E0. Branches onto `main`
 Merge, never rebase or squash: other papers cite these commits. Per repository: merge, the tree's whole validate, push, CI green.
@@ -143,8 +144,8 @@ they start in; each thread's priority recorded; STATE's figures labelled as cach
 ### E4. The one-command lab kit
 One script on a Windows machine that lists the hardware, runs the checks that machine can answer and writes one evidence folder.
 - It reuses what exists: `docs/round3/lab/`, `bench/r3-present`, `tools/priority-probe`'s node legs (the show machine's figure for
-  the default class) and Patterns' `tools/show-machine.ps1`. It adds PresentMon, whose CSV gives the present mode, `DisplayedTime` and
-  `MsUntilDisplayed` per frame.
+  the default class) and Patterns' `tools/show-machine.ps1`. It adds PresentMon, whose CSV gives the present mode per
+  frame and either `MsUntilDisplayed` (its default columns) or `DisplayedTime` (`--v2_metrics`), never both in one file (2.6.1).
 - A line it cannot answer is NOT RUN with its reason. It installs nothing without asking, never runs on an armed show, and keeps
   tokens, addresses and names out of the folder. A person reads the folder before it is committed.
 - **First lines, if the laptop allows:** the node's cost at HIGH and NORMAL with its GPU and the desk in front; Independent Flip on
