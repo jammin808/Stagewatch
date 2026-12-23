@@ -22,11 +22,11 @@
 #            laptop (the four on one host with its Wi-Fi up) and offline (the four on one host with no network, its
 #            loopback alone). Each topology's matrix, a row per cross-app fact with its
 #            verdict, its time and its evidence, goes to artifacts/interop/<topology>. The lane's own scripts are checked
-#            first (tools/interop/selfcheck.py), and the lane does not run when they fail. Where a sibling's repository is
-#            absent, a pin cannot be fetched, no Node for AGMessage is found or fetched, or the kernel gives this user no
-#            such namespaces, bridge or veth, the lane is "not run", said with why and never counted as passed. It changes
-#            no setting of the machine's. tools/interop/summary.py prints what a run built and its rows;
-#            tools/interop/publish.py copies what may leave the machine (CI's artifact).
+#            first (tools/interop/selfcheck.py, and selfcheck-cutter.cjs for the driver's cutting relay), and the lane does
+#            not run when they fail. Where a sibling's repository is absent, a pin cannot be fetched, no Node for AGMessage is
+#            found or fetched, or the kernel gives this user no such namespaces, bridge or veth, the lane is "not run", said
+#            with why and never counted as passed. It changes no setting of the machine's. tools/interop/summary.py prints
+#            what a run built and its rows; tools/interop/publish.py copies what may leave the machine (CI's artifact).
 #              SW_INTEROP_TOPOLOGY=lan|laptop|offline
 #                                               one topology (default: all three)
 #              SW_INTEROP_REQUIRED=1            "not run" fails the lane (CI)
@@ -93,6 +93,7 @@ for l in "${lanes[@]}"; do
       build || { failed+=(build); continue; }
       lane interop
       python3 -I tools/interop/selfcheck.py || { failed+=("interop (self-check)"); continue; }
+      node tools/interop/selfcheck-cutter.cjs || { failed+=("interop (self-check)"); continue; }
       case "${SW_INTEROP_TOPOLOGY:-all}" in
         all) topologies=(lan laptop offline) ;;
         lan|laptop|offline) topologies=("$SW_INTEROP_TOPOLOGY") ;;

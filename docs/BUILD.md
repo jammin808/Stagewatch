@@ -387,7 +387,10 @@ person sets for the lane (every one the lane reads but `SW_INTEROP_RUN_TOPOLOGY`
 
 **Its verdict.** The lane passes when every row of every topology passes, and fails when one fails. First
 `tools/interop/selfcheck.py` checks the lane's own scripts (`pins.py`, `build.sh` at pins and at heads, `summary.py`,
-`publish.py`) on fixtures of their own, with no network, and the lane does not run when one fails. Where a sibling's
+`publish.py`) on fixtures of their own, with no network, and `tools/interop/selfcheck-cutter.cjs` the relay with which the
+driver loses an answer (`tests/interop/lib/cutter.cjs`: every byte before the awaited answer passes, not one of the answer
+nor anything after it on that connection, and every byte on the next) on loopback sockets of its own; the lane does not run
+when one fails. Where a sibling's
 repository is absent, a pin cannot be fetched, no Node for AGMessage is found or fetched, or the kernel gives this user no
 user, network and PID namespaces, bridge or veth, the lane is "not run", said with why, and never counted as passed;
 `SW_INTEROP_REQUIRED=1`, as CI sets it, makes that a failure. The lane changes no setting of the machine's to run: where
