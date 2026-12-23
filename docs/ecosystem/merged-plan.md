@@ -116,11 +116,13 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 | E17 | Patterns, then PlayMap | IMAG: a camera to the room's screen, measured and then shortened | a capture card and a camera (O7) | S to measure |
 | E18 | PlayMap, then Patterns | Output timing by hand: a picture delay per output, set by eye against a moving pattern | nothing to build; two real displays to prove | S |
 
-**Landed (to 2026-12-23):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it), each
-with its CI green. E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B).
-E5.1 to E5.3 are on Stagewatch's working branch: the relay, row S4.9 and row S2.1e. E5.4, AGMessage's current version, waits for the owner's
-word on its key; until then the nightly run at the siblings' heads is red by AGMessage 0.5.1 alone (`docs/WHATS_NEXT.md`). E13 is built on
-Patterns' working branch as Round 103 and goes onto `main` once its online run is green. E6 is being built. E4 waits for the owner.
+**Landed (to 2026-12-23):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
+each with its CI green; since then Stagewatch `68f8a87` (E5.1 to E5.3) and Patterns `3821d9b` (Round 103). E1 (PlayMap `67a07d01`), E2
+(`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
+`fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4, AGMessage's current version, waits for the owner's word on its key;
+until then the nightly run at the siblings' heads is red by AGMessage 0.5.1 alone (`docs/WHATS_NEXT.md`). E13 is Patterns' Round 103, its
+branch's CI green (run 354); the names on a real output and a native reader's eye are still to come. E6 is being built. E4 waits for the
+owner.
 
 ### E0. Branches onto `main`
 Merge, never rebase or squash: other papers cite these commits. Per repository: merge, the tree's whole validate, push, CI green.
