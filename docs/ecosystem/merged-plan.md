@@ -31,7 +31,7 @@ the build or tests of the result.
 |---|---|---|
 | §1 working rules, §10 evidence contract | Taken | They agree with "attempts are not facts". PASS, FAIL, BLOCKED or NOT RUN with the environment named; a simulated pass never clears a hardware gate. E4 uses the record |
 | B0 baseline | Done here (§1) | Repeated at each unit's start by R6 |
-| I1 prove the existing connection | Mostly built | The interop lane (`tests/interop`, `docs/BUILD.md`) runs the four apps on one LAN and one laptop. A lost answer to a GO is row S4.9 (E5.2). Left: PlayMap's timer row (E5.3), AGMessage's current version (E5.4) |
+| I1 prove the existing connection | Mostly built | The interop lane (`tests/interop`, `docs/BUILD.md`) runs the four apps on one LAN and one laptop. A lost answer to a GO is row S4.9 (E5.2) and PlayMap's timer row S2.1e (E5.3). Left: AGMessage's current version (E5.4) |
 | I2 interchange records | Mostly built | Event trace: receipts, request ids and `unconfirmed` (Show Bus §3, §13). Stage view: MVR in, not a private format (E9). Media descriptor: E8's manifest. Preview lease: round 3's texture work |
 | Asset Studio A1, A3 | Reshaped | Patterns already has the keyframed lower-third designer, branding and the CSV or Excel people sheet. What is missing is export (E7, E8). No separate application until a user needs one without Patterns (§2.1, O8) |
 | Asset Studio A2, 3D stills | Later, smaller | E12, with Blender run as a separate program |

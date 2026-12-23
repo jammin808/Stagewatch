@@ -1544,6 +1544,58 @@ test("S2.1c PlayMap's context names the peers it follows", row({
   await lockoutAfter(r);
 }));
 
+test("S2.1e PlayMap's context says which output the rig's timer feeds", row({
+  id: 'S2.1e',
+  title: "PlayMap's context says what the rig's timer feeds (Show Bus 1.3 §6 P3): with its one output set to `timer:stagewatch`, exactly one row from `@<the rig's id>/timer`, an item the rig's own context carries, to that output, `feeds`, in its link:stagewatch item's light; no such row before, and none again once the output shows its canvas",
+  apps: ['playmap', 'stagewatch'],
+  deadlineMs: [HELLO_MS, HELLO_MS],
+}, async (r) => {
+  r.evidence.push(run.log('playmap.wire'));
+  // Every row of PlayMap's context that starts at a timer, whatever node it names, with the item of its link to the rig.
+  const read = async () => {
+    const ctx = (await apps.playmap.context()).json;
+    return {
+      outputs: (ctx.items || []).filter((i) => i.kind === 'output').map((i) => i.id),
+      link: (ctx.items || []).find((i) => i.id === 'link:stagewatch') || null,
+      rows: (ctx.links || []).filter((l) => /(^|\/)timer$/.test(l.from)),
+    };
+  };
+  const before = await read();
+  if (before.outputs.length !== 1 || !/^output:\S+$/.test(before.outputs[0])) throw new Error(`PlayMap's context lists ${JSON.stringify(before.outputs)}, not the one output a new project has`);
+  if (before.rows.length) throw new Error(`before any output draws the timer PlayMap's context says it feeds one: ${JSON.stringify(before.rows)}`);
+  const output = before.outputs[0].slice('output:'.length);
+  // The row's far end is a thing the rig itself says it has.
+  const timer = ((await apps.stagewatch.context()).items || []).find((i) => i.id === 'timer');
+  if (!timer || timer.kind !== 'timer') throw new Error(`the rig's own context has no item timer: ${JSON.stringify(timer)}`);
+  const want = { from: `@${NODE_ID}/timer`, to: before.outputs[0], kind: 'feeds' };
+  r.facts = { output, timer: { id: timer.id, light: timer.light } };
+  let at = Date.now();
+  await playmapOk(`OUTPUT SOURCE ${output} timer:stagewatch`, 'OUTPUT SOURCE … timer:stagewatch');
+  try {
+    const drawn = await until(async () => {
+      const c = await read();
+      if (c.rows.length !== 1 || !c.link) throw new Error(`PlayMap's context has the timer rows ${JSON.stringify(c.rows)} and the link item ${JSON.stringify(c.link)}`);
+      const [l] = c.rows;
+      if (l.from !== want.from || l.to !== want.to || l.kind !== want.kind || l.light !== c.link.light) throw new Error(`PlayMap's timer row is ${JSON.stringify(l)}, not ${JSON.stringify(want)} in its link's light, ${c.link.light}`);
+      return c;
+    }, HELLO_MS, "PlayMap's context saying the rig's timer feeds its output");
+    r.facts.row = drawn.rows[0];
+    r.facts.link = { light: drawn.link.light, state: drawn.link.state };
+    r.facts.drawnMs = S.inTime(at, HELLO_MS, "PlayMap's context saying the rig's timer feeds its output");
+  } finally {
+    at = Date.now();
+    await playmapOk(`OUTPUT SOURCE ${output} canvas:cv_main`, 'OUTPUT SOURCE … canvas:cv_main');
+  }
+  // The control: the row is the source's, so it goes with it, and the rows after this one find PlayMap as it was.
+  await until(async () => {
+    const { rows } = await read();
+    if (rows.length) throw new Error(`the output shows its canvas and PlayMap's context still says ${JSON.stringify(rows)}`);
+    return true;
+  }, HELLO_MS, "PlayMap's context with no timer row again");
+  r.facts.goneMs = S.inTime(at, HELLO_MS, "PlayMap's context with no timer row again");
+  await lockoutAfter(r);
+}));
+
 test("S2.3 Patterns' context reaches the rig", row({
   id: 'S2.3',
   title: "Patterns' context reaches the rig: Patterns' link to it live over TLS with its key; the rig's row for Patterns, proved by Patterns' own key on its node link, says Patterns' own CONTEXT light and headline, and a change of them (a deck pairing with Patterns, then leaving) within 9.5 s, there and back",
