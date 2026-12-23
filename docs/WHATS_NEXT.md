@@ -1952,7 +1952,8 @@ enrolled key is sealed by the same `ProtectedKey` that the DPAPI check holds; it
   the default setup, prove the code inside TLS and so enrol — and the link would then stand at `follow` from its first redial until
   Patterns' operator raises the key. Today only a link set to `wss`, pinned or floored takes that path, by the operator's choice.
 - **What the lane does not prove yet**: S4.8, a GO caught by a one-way loss (unconfirmed, then RECEIPTS, then applied, run once),
-  waits for a netfilter step in `lan.py`, and is held against the scripted peer meanwhile; S4.7 on a CI runner's kernel (one without
+  waits for a netfilter step in `lan.py`, and is held against the scripted peer meanwhile (*since then (E5.2):* S4.9 loses a GO's
+  answer on PlayMap's link, which keeps no receipts; S4.8 is still open, below, "The merged plan's lane rows"); S4.7 on a CI runner's kernel (one without
   `CONFIG_INET_DIAG_DESTROY` fails it in its words), since Stagewatch's CI runs the lane only on main; nothing of S14 over the real
   link; PlayMap at level 1; AGMessage 0.6.0 (another session's branch; the pin stays at 0.5.0); and anything of Windows, a GPU, a
   display or a real network. 2.22's list (*What the lane does not prove yet*, above) stands otherwise.
@@ -3072,6 +3073,37 @@ crafted master licence file rejected, and an owner-only file and its backup writ
 - **The 2.24 papers (SW24.2).** REMOTE.md's 2.24 section (each item and row, and what a reader may rely on), NODES.md §4's context
   and node links and §6–§7's level-0 items, FEATURES.md's 2.24 entry, README.md's index and release line, ECOSYSTEM.md's roadmap
   and lane lines, and this section; no code. The version stays 2.16.0 in the tree, as `release.ps1` moves it on the PC.
+
+## The merged plan's lane rows (E5, `docs/ecosystem/merged-plan.md`)
+
+Lane rows alone: nothing of the product changed.
+
+- **A GO whose answer is lost (E5.2, row S4.9).** The first lane row in which a real peer ran a GO and Stagewatch never heard so.
+  - **How the answer is lost and the GO is not.** `tests/interop/lib/cutter.cjs` (E5.1) relays the VT rig's link to PlayMap's wire on
+    the switch. PlayMap answers a line after it has run it, so once the answer's first bytes are at the relay the GO has run; the relay
+    forwards none of that line and ends both sockets. `lan.py`'s `drop` and `cable` cannot do this: they race an answer that takes less
+    than a millisecond, and a cable cuts both ways. Level-0 pairing signs no address, so neither app can tell the relay is there.
+  - **What it holds.** One advance, read from PlayMap (its STATE's item and `show.lastGo`, its journal's one row for the line);
+    `unconfirmed`, read from Stagewatch (the receipt's stage and effect, the record's count); no repeat, read from the relay (one GO
+    over every connection).
+  - **How long it looks for a repeat.** Until the link has asked PlayMap `WHOAMI` a second time since it paired again: it asks every 5 s,
+    the longest of the periods at which it writes by itself, so what it might send as it comes back or on one of those has had its turn.
+    Then a later pause is applied, and as the link writes in order, whatever it sent by then is at the relay. The relay and PlayMap are
+    read once more when that rig is stopped. A repeat set for later than that (a wait of its own of 10 s, say) the row would not see.
+  - **What PlayMap's item alone would not show.** A GO sent again carries the old `EXPECT`, which PlayMap refuses, so its list would
+    still stand on the second item. The relay's count and PlayMap's journal, which keeps refused lines too, are what catch it.
+  - **What it leaves open: S4.8.** PlayMap's link stands at level 0 and keeps no receipts, so a lost answer there ends at `unconfirmed`,
+    rightly. S4.8 asks the rest of Patterns' link: `RECEIPTS` after the redial, then applied, run once. That link runs inside TLS, where
+    a relay sees no lines, so S4.8 still waits for the netfilter step.
+  - **The runs.** The LAN lane with the row, whole, green the first time: 49 of 49, S4.9 in 1.3 s, PlayMap's link paired again 0.5 s
+    after the cut. Then each fault put in alone and taken out, the row red each time: the relay forwarding the answer before it cuts
+    (the receipt `applied`); the relay cutting before PlayMap has the GO (no answer to lose; with an answer made up in its place,
+    PlayMap's list still on the first item, and with that check left out its last GO still the one before); the link sending its
+    unconfirmed command again once paired (PlayMap's journal holding a second row, refused; with that check left out, two GOs at the
+    relay); a receipt that calls an unconfirmed outcome applied (its stage). With the faults out the row is green again.
+    At first the row read the relay as soon as the link was back, and a link that sends the command again 2 s after it goes
+    unconfirmed passed it. Now that it waits for the second `WHOAMI` it takes 6 to 7 s, and such a link is red at 0.7, 2 and 4.5 s (two
+    GOs at the relay).
 
 ## Lab line LB-1 — finding apps on one machine with no network (Show Bus 1.4's carrier)
 

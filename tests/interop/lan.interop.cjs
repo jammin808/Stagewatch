@@ -20,7 +20,8 @@
 // the room's, in its namespace on ports of its own and off the show network, with playout links to Patterns' and PlayMap's wires,
 // each paired by proof with that app's own token (handed over in that link's own variable of the rig's environment), and stop it
 // once they end (S4.6 leaves its rig up for S4.7, which drops that rig's one connection to Patterns' wire with lan.py's drop and
-// stops it), so the room's rig, its doors and its rows are as they were. The Eye rows (S9.1, S9.2, S5.4 and the Eye half of S6.2b)
+// stops it), so the room's rig, its doors and its rows are as they were. S4.9's rig reaches PlayMap's wire through a relay of the
+// driver's own on the switch (lib/cutter.cjs), which forwards a GO and loses PlayMap's answer to it. The Eye rows (S9.1, S9.2, S5.4 and the Eye half of S6.2b)
 // read Patterns' EYE JSON over the same paired wire client (its link fields ride to paired connections only), judged on fields by
 // lib/eye.cjs, each beside the rig's own context where it compares them; S9.3 reads Patterns' STATE over that client and its journal
 // in the bench's home. S2.1d reads PlayMap's one connection to the rig past PlayMap's drop bound in the rig's own record (its `nodes`
@@ -53,7 +54,8 @@ const { Run, hex } = require('./lib/run.cjs');
 const { Wire } = require('./lib/wire.cjs');
 const { Lan } = require('./lib/lan.cjs');
 const { Matrix } = require('./lib/matrix.cjs');
-const { until, fatal, sleep } = require('./lib/inbox.cjs');
+const { Cutter } = require('./lib/cutter.cjs');
+const { until, within, fatal, sleep } = require('./lib/inbox.cjs');
 const { Stagewatch, NODE_ID, BUS_PORT } = require('./apps/stagewatch.cjs');
 const { Patterns } = require('./apps/patterns.cjs');
 const { PlayMap, DOORS: PlayMapDoors } = require('./apps/playmap.cjs');
@@ -510,12 +512,13 @@ const CLOCK_MS = 10000;
 /**
  * Start a VT rows' rig (row `row`'s own: its name, folders, PIN and logs) with playout links `which` ('patterns', 'stage-left'),
  * each at its app's own wire address with that app's own pairing token, the Patterns link on `transport` when one is given (wss:
- * TLS on Patterns' wire), after stopping the one before; resolves once its ready line is read and checked.
+ * TLS on Patterns' wire) and the PlayMap link at `stageLeft` when one is given (host:port, a relay before PlayMap's wire), after
+ * stopping the one before; resolves once its ready line is read and checked.
  */
-async function vtStart(row, which, transport = null) {
+async function vtStart(row, which, transport = null, stageLeft = `${lan.host('playmap').addr}:${PlayMapDoors.wire}`) {
   await vtStop();
   const pat = `patterns=${lan.host('patterns').addr}:${apps.patterns.wire.port},patterns${transport ? `,${transport}` : ''}`;
-  const pm = `stage-left=${lan.host('playmap').addr}:${PlayMapDoors.wire},playmap`;
+  const pm = `stage-left=${stageLeft},playmap`;
   const vt = new Stagewatch(run, lan.host('stagewatch'), null, {
     name: `vt-${row}`, ports: VT_PORTS, nodeId: VT_NODE,
     playout: which.map((w) => (w === 'patterns' ? pat : pm)),
@@ -657,11 +660,28 @@ async function vtPlayout(words, id, applied) {
   return { status: sent.status, ok: j.ok, stage: j.stage, effect: j.effect, error: j.error, peerRequest: j.refs.peerRequest };
 }
 
+/**
+ * A playout line through the VT rig's HTTP door whose peer took it and was never heard: its receipt, which must claim neither
+ * that it ran nor that it did not (ok, `accepted`, never `applied`), its effect `unconfirmed` first, naming the peer's request.
+ */
+async function vtUnconfirmed(words, id) {
+  const sent = await apps.vt.api(['playout', ...words], id);
+  const j = sent.json;
+  if (!j || sent.status !== 200 || j.ok !== true || j.stage !== 'accepted' || !/^unconfirmed — \S/.test(j.effect || '')) {
+    throw new Error(`playout ${words.join(' ')}, its answer lost, answered ${sent.status} ${sent.text.slice(0, 300)}, not accepted and unconfirmed`);
+  }
+  if (!j.refs || !j.refs.peerRequest) throw new Error(`playout ${words.join(' ')}'s receipt names no peer request: ${sent.text.slice(0, 300)}`);
+  return { status: sent.status, ok: j.ok, stage: j.stage, effect: j.effect, peerRequest: j.refs.peerRequest };
+}
+
 /** The playlist PlayMap's VT setup made, while it stands: the VT rows' last takes it away again. */
 let vtPlaylist = null;
 
-/** PlayMap's VT setup (a 60 s colour item in a playlist called show, focused and playing), said on its wire: the ids it answered. */
-async function playmapVtSetup() {
+/**
+ * PlayMap's VT setup (a 60 s colour item per label in a playlist called show, focused, its first playing), said on its wire: the
+ * ids it answered, `item` the first item's.
+ */
+async function playmapVtSetup(labels = ['Intro']) {
   // `also`: an ERR that says the line would change nothing (PlayMap refuses those), taken as done.
   const ok = async (line, what, also = null) => {
     const said = await apps.playmap.say(line);
@@ -671,12 +691,16 @@ async function playmapVtSetup() {
   };
   const list = await ok('PLAYLIST NEW show', 'PLAYLIST NEW');
   vtPlaylist = list;
-  const item = await ok(`PLAYLIST ADD ${list} color:#202020 Intro`, 'PLAYLIST ADD');
-  await ok(`SET ${item} durationNs 60000000000`, 'SET durationNs');
+  const items = [];
+  for (const label of labels) {
+    const item = await ok(`PLAYLIST ADD ${list} color:#202020 ${label}`, 'PLAYLIST ADD');
+    await ok(`SET ${item} durationNs 60000000000`, 'SET durationNs');
+    items.push(item);
+  }
   // A node's only playlist is its focused one already.
   const focus = await ok(`PLAYLIST FOCUS ${list}`, 'PLAYLIST FOCUS', /^ERR already focused$/);
   await ok(`PLAYLIST GO ${list} #1`, 'PLAYLIST GO');
-  return { list, item, focus };
+  return { list, item: items[0], items, focus };
 }
 
 test("S4.1 the rig's VT link to Patterns", row({
@@ -1042,6 +1066,138 @@ test('S4.7 the rig redials Patterns with the key it enrolled', row({
   } finally {
     r.facts = r.facts || {};
     r.facts.vtStopped = await vtStop();
+  }
+}));
+
+/** A playlist of PlayMap's as its own STATE says it: the item on air, where it stands in the list, and the last GO it accepted. */
+async function playmapList(id) {
+  const st = await apps.playmap.state();
+  const p = (st.playlists || []).find((x) => x.id === id);
+  if (!p) throw new Error(`PlayMap's STATE holds no playlist ${id}`);
+  const go = ((st.show && st.show.lastGo) || []).find((g) => g.playlist === id);
+  if (!go) throw new Error(`PlayMap's STATE holds no accepted GO on ${id}: ${JSON.stringify(st.show && st.show.lastGo)}`);
+  return { item: p.item && p.item.id, index: p.index, items: p.items, state: p.state, lastGo: go };
+}
+
+/**
+ * What a playout link asks a PlayMap node as soon as it is paired with it and every 5 s after, the longest of the periods at
+ * which it writes by itself (PlayoutLink.ContextEvery): the second on one connection says that each of them has come round there.
+ */
+const LINK_ROUND = '@wh WHOAMI';
+
+test('S4.9 a GO whose answer is lost', row({
+  id: 'S4.9',
+  title: "a GO PlayMap ran and answered, its answer lost: a rig's playout link to PlayMap's wire through a relay on the switch, a playlist of three items on its first; once the relay holds PlayMap's OK to `playout stage-left go show` it forwards none of it and ends the connection. The rig's receipt says accepted and unconfirmed, never applied, naming the request that was cut, and its link counts one unconfirmed (none before); PlayMap's own STATE stands on the second item by that GO, its journal holding the line once, ok; the link is paired again within 5 s on a new connection, its VT the second item's own time left; and once what the link writes by itself has gone round there (5 s) a later pause is applied, after which, and again once that rig is stopped, the relay has carried one GO in all, the rig's journal says it once, unconfirmed and never since resolved, and PlayMap stands where that GO put it",
+  apps: ['stagewatch', 'playmap'],
+  deadlineMs: HELLO_MS,
+}, async (r) => {
+  const pmJournal = path.join(apps.playmap.folders.home, 'playmap.journal.jsonl');
+  r.evidence.push(run.log('vt-s4-9.out'), run.log('vt-s4-9.err'), run.log('playmap.wire'), apps.playmap.engineLog, pmJournal);
+  const cutter = await Cutter.listen(lan.map.switch, { host: lan.host('playmap').addr, port: PlayMapDoors.wire }, { counts: [LINK_ROUND] });
+  try {
+    const setup = await playmapVtSetup(['One', 'Two', 'Three']);
+    r.facts = { setup };
+    await until(async () => (await playmapClip()).running, HELLO_MS, "PlayMap's first item playing");
+    const vt = await vtStart('s4-9', ['stage-left'], null, cutter.address);
+    r.evidence.push(vt.journal);
+    const readyAt = Date.now();
+    r.facts.paired = await vtPaired('stage-left', 'playmap', ids.playmap, readyAt, "the VT rig's link to PlayMap paired through the relay");
+    const unconfirmed = async (at, want) => {
+      const l = await vtLink('stage-left', () => true, HELLO_MS, `the VT rig's link ${at}`);
+      vtNoMalformed(l, at);
+      if (l.record.counts.unconfirmed !== want) throw new Error(`${at} the rig's link counts ${l.record.counts.unconfirmed} unconfirmed, not ${want}`);
+      return want;
+    };
+
+    // The control: through the same relay, unarmed, a pause and a play are each answered and applied.
+    r.facts.control = { pause: await vtPlayout(['stage-left', 'pause'], 'interop-s4-9-pause', true), play: await vtPlayout(['stage-left', 'play'], 'interop-s4-9-play', true) };
+    r.facts.vt = await vtAgrees('stage-left', 'PlayMap', ids.playmap, playmapClip, HELLO_MS, "the VT rig's VT on PlayMap's first item, playing again");
+    r.facts.unconfirmed = { before: await unconfirmed('before the GO', 0) };
+    // PlayMap counts the control's play as a GO too: the GO on the list now is the one the lost one must take the place of.
+    const before = await playmapList(setup.list);
+    if (before.item !== setup.items[0] || before.index !== 0 || before.items !== 3) throw new Error(`before the GO PlayMap's list is ${JSON.stringify(before)}, not on the first of three items`);
+    if (cutter.connections !== 1) throw new Error(`before the GO the rig had dialled ${cutter.connections} times, not once`);
+
+    const line = `PLAYLIST GO show EXPECT ${setup.items[1]}`;
+    const cut = cutter.arm(/^PLAYLIST GO /);
+    r.facts.receipt = await vtUnconfirmed(['stage-left', 'go', 'show'], 'interop-s4-9-go');
+    const lost = await within(cut, HELLO_MS, "answer of PlayMap's to the GO at the relay");
+    const cutAt = Date.now();
+    r.facts.lost = lost;
+    if (lost.body !== line || lost.connection !== 1) throw new Error(`the relay cut ${JSON.stringify(lost)}, not ${line} on the first connection`);
+    if (!new RegExp(`^OK @${lost.id}( |$)`).test(lost.answer)) throw new Error(`PlayMap's lost answer was "${lost.answer}", not OK: it did not take the GO`);
+    if (!lost.id.startsWith(`s${r.facts.receipt.peerRequest}-`)) throw new Error(`the receipt names the peer's request ${r.facts.receipt.peerRequest}, not the one that was cut, ${lost.id}`);
+
+    // PlayMap's own word, on the lane's own connection to it: it ran that GO, once.
+    const ran = await playmapList(setup.list);
+    const stands = (p, at) => {
+      if (p.item !== setup.items[1] || p.index !== 1 || p.items !== 3) throw new Error(`${at} PlayMap's list is ${JSON.stringify(p)}, not on the second of three items`);
+      if (p.lastGo.leaderNs === before.lastGo.leaderNs) throw new Error(`${at} PlayMap's last accepted GO is still the one before (${JSON.stringify(p.lastGo)})`);
+      if (p.lastGo.leaderNs !== ran.lastGo.leaderNs || p.lastGo.transport !== 'stagewatch') throw new Error(`${at} PlayMap's last accepted GO is ${JSON.stringify(p.lastGo)}, not the rig's one, ${JSON.stringify(ran.lastGo)}`);
+      const rows = playmapJournalRows(line);
+      if (rows.length !== 1 || rows[0].ok !== true) throw new Error(`${at} PlayMap's journal holds ${JSON.stringify(rows)} for "${line}", not one row, ok`);
+      return { item: p.item, index: p.index, state: p.state, lastGo: p.lastGo, journal: rows.length };
+    };
+    r.facts.playmap = { before: before.lastGo, afterCut: stands(ran, 'after the cut') };
+
+    // The link comes back by itself, and what it draws is PlayMap's own item.
+    r.facts.relinked = await vtPaired('stage-left', 'playmap', ids.playmap, cutAt, "the VT rig's link to PlayMap paired again");
+    if (cutter.connections < 2) throw new Error('the rig says its link is paired again and dialled the relay once');
+    r.facts.vtAfter = await until(async () => {
+      const a = await vtAgrees('stage-left', 'PlayMap', ids.playmap, playmapClip, S.left(cutAt, HELLO_MS), "the VT rig's VT on PlayMap's second item");
+      return a.vt.title === 'show Two' && a.own.file === 'Two' ? a : null;
+    }, S.left(cutAt, HELLO_MS), "the VT rig's VT naming PlayMap's second item");
+    r.facts.relinkedMs = S.inTime(cutAt, HELLO_MS, "the VT rig's VT on PlayMap's second item again");
+    r.facts.playmap.afterRelink = stands(await playmapList(setup.list), 'after the relink');
+    r.facts.unconfirmed.afterCut = await unconfirmed('after the relink', 1);
+
+    // What the link does by itself, as it comes back or on a timer, it has had its turn to do once the longest period at which it
+    // writes by itself has gone round on that connection; and it writes its lines in order, so once a command asked for after that is answered, what it did is written.
+    r.facts.round = await until(() => {
+      const on = cutter.counted.get(LINK_ROUND).filter((n) => n > lost.connection);
+      return on.filter((n) => n === on.at(-1)).length >= 2 ? { asked: LINK_ROUND, connection: on.at(-1), ms: Date.now() - cutAt } : null;
+    }, CONTEXT_MS, "the rig's link asking PlayMap who it is a second time since it paired again");
+    const oneGo = (at) => {
+      const gos = cutter.requests.filter((q) => /^PLAYLIST GO /.test(q.body));
+      if (gos.length !== 1 || gos[0].id !== lost.id) throw new Error(`${at} the rig has sent ${gos.length} GOs, not one: ${JSON.stringify(gos)}`);
+    };
+    r.facts.pause = await vtPlayout(['stage-left', 'pause'], 'interop-s4-9-later', true);
+    const later = cutter.requests.at(-1);
+    if (later.body !== 'VIDEO PAUSE' || later.connection <= lost.connection || r.facts.pause.peerRequest <= r.facts.receipt.peerRequest || !later.id.startsWith(`s${r.facts.pause.peerRequest}-`)) {
+      throw new Error(`the later pause went as ${JSON.stringify(later)}, request ${r.facts.pause.peerRequest}, not after the GO (${lost.id}) on a later connection`);
+    }
+    oneGo('after the later pause');
+    r.facts.relayed = { connections: cutter.connections, requests: cutter.requests };
+    const leaked = run.secrets.foundIn(JSON.stringify(cutter.requests));
+    if (leaked.length) throw new Error(`the requests the relay noted hold ${leaked.join(', ')}`);
+    r.facts.playmap.afterPause = stands(await playmapList(setup.list), 'after the later pause');
+    r.facts.unconfirmed.atTheEnd = await unconfirmed('after the later pause', 1);
+
+    // The rig's journal, read once it says the later pause: the GO once, unconfirmed, and no word since that it was answered.
+    const rows = await until(() => {
+      const said = fs.readFileSync(vt.journal, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).x);
+      const go = said.findIndex((x) => x.includes(line));
+      return go >= 0 && said.slice(go).some((x) => / did it: VIDEO PAUSE\b/.test(x)) ? said : null;
+    }, HELLO_MS, "the VT rig's journal saying the later pause after the GO");
+    const told = rows.filter((x) => /PLAYLIST GO /.test(x));
+    if (told.length !== 1 || !told[0].includes(`${line} unconfirmed — `) || rows.some((x) => /it was unconfirmed until then$/.test(x))) {
+      throw new Error(`the VT rig's journal tells of the GO in ${JSON.stringify(told)}, not one unconfirmed row`);
+    }
+    r.facts.journal = told[0];
+    await vtLockoutAfter(r);
+    // Its rig stopped and its connection at an end, nothing more can come of it: the same is read once more.
+    r.facts.vtStopped = await vtStop();
+    await until(() => cutter.open.size === 0, HELLO_MS, "end of the stopped rig's connection at the relay");
+    oneGo('once the rig is stopped');
+    r.facts.playmap.afterStop = stands(await playmapList(setup.list), 'once the rig is stopped');
+  } finally {
+    r.facts = r.facts || {};
+    try {
+      r.facts.vtStopped = r.facts.vtStopped || await vtStop();
+      r.facts.playmapTeardown = await vtTeardown();
+    } finally {
+      await within(cutter.close(), HELLO_MS, 'end of the relay');
+    }
   }
 }));
 
