@@ -3125,7 +3125,8 @@ Lane rows alone: nothing of the product changed.
   before its drop, not by the runner's kernel. Patterns' and PlayMap's heads were in the same run and no red row names either. It gates
   nothing, and stays red each night until E5.4: the lane at AGMessage 0.5.1, with a key of its own or its rows reading `viewing`, the owner's
   to say. *Since then (E5.4):* the owner said a key, and the cause is closed here: the whole lane, run here on
-  2026-12-24 at the siblings' `main` heads (below), is green, every row named above in it. The nightly run on GitHub has not run it yet.
+  2026-12-24 at the siblings' `main` heads (below), is green, every row named above in it. GitHub's own run of it on `main` at 42e0686
+  (heads run 2, started by hand that day) is green too: 51, 5 and 3 rows.
 - **AGMessage at 0.5.1, with a node key of its own (E5.4, row S2.2).** The owner said yes to both on 2026-12-24. Nothing of
   Stagewatch's product changed; Patterns' and PlayMap's pins did not move.
   - **The key.** The rig makes one more (four on the LAN, three on the laptop and offline). It is new each run, in the register the

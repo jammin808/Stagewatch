@@ -117,11 +117,11 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 | E18 | PlayMap, then Patterns | Output timing by hand: a picture delay per output, set by eye against a moving pattern | nothing to build; two real displays to prove | S |
 
 **Landed (to 2026-12-24):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
-each with its CI green; since then Stagewatch `68f8a87` (E5.1 to E5.3), Patterns `3821d9b` (Round 103) and PlayMap
+each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103) and PlayMap
 `7dd2a053` (E6). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
-on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; run here at the pins and at the siblings'
-heads, no online run read yet (`docs/WHATS_NEXT.md`). E13 is Patterns' Round 103, its
+on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
+green there (run 16) and the lane green at the siblings' heads the same day (heads run 2, started by hand). E13 is Patterns' Round 103, its
 branch's CI green (run 354); the names on a real output and a native reader's eye are still to come. E6 (PlayMap
 `7d9d17fe` to `173afb64`) is on `main`, its CI green there (run 520): the generator `pattern.framecode`, the reader and its report in Core, and the
 command-line tool `PlayMap.FrameRead`; the paper is PlayMap's `docs/FRAMECODE.md`. It has read software-made pictures and encoded clips only: a
