@@ -299,7 +299,7 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   3. The order is E1 to E3, then E13 and E0, then the plan's.
   4. The checks: an assessment is asked for, not a change of rule. The briefs' wording is the owner's; until it is answered the briefs
      hold as written.
-  5. O7 (which machines are the lab) is not answered; E4 waits on it.
+  5. O7 (which machines are the lab) is not answered. E4 is built without it (2026-12-24, below); its lines wait for a machine.
 
 - On Patterns (2026-12-22): "YouTube playback is still poor. Maybe time to fully upgrade the way it works? How do apps like vMix, OBS, etc handle
   super smooth Youtube and intenet video?" and "Could anything be learnt from PlayMap for Patterns video playback?" Read as: a fault report and two
@@ -318,6 +318,10 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
 
 - On long names (2026-12-22): asked "Should a name that's still too long at 40% size keep shrinking until it fits?", "Keep the 40% limit". E13 keeps
   the floor; the desk names a name that runs past its box before doors.
+
+- On what is built next (2026-12-24), four questions, each answered "Yes": push PlayMap's frame code (E6), its edits to shared files included, and
+  merge it onto `main` once its CI is green; build the lab kit (E4) now, with PresentMon (MIT) in it; move the lane to AGMessage 0.5.1 with a key used
+  only inside the tests (E5.4); and put stills of one number in one order in PlayMap's image sequences too, not only in the frame reader.
 
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/

@@ -2,9 +2,8 @@
 // (lan.py offline, the run's own network namespace with lo up and nothing else), every app on its default ports and the driver
 // beside them. Nothing is heard on the Show Bus here (a hello has no network to go out on: discovery with no network is Show
 // Bus 1.4's carrier, row S1b.2, not built), so every link is an address the maintainer types: 127.0.0.1 and the port. The rig
-// runs as the laptop runs the app with no network: no Show Bus port, its certificate served beside plain HTTP, and two node
-// keys, one for Patterns and one for PlayMap, each handed over in that app's own settings (AGMessage is given none: its keyed
-// rows are another unit's). Every app that dials the rig does so from 127.0.0.1, which is also the operator's own browsers'
+// runs as the laptop runs the app with no network: no Show Bus port, its certificate served beside plain HTTP, and three node
+// keys, one each for Patterns, PlayMap and AGMessage, each handed over in that app's own settings. Every app that dials the rig does so from 127.0.0.1, which is also the operator's own browsers'
 // address, so after every row both of the rig's lockout tables (wrong PINs; wrong view passes) hold 0 for 127.0.0.1. Each
 // table's reader is shown to see that address by a control: the PIN's in S1b.1 (a wrong PIN counted, the right one clearing
 // it), the view passes' in S7.1, after the last read (a wrong window address counted; only the end of its minute clears it).
@@ -34,8 +33,8 @@ const READY_MS = 60000;
 const LINK_MS = 20000;
 /** What the maintainer types on one machine, and the only address this laptop has. */
 const LOOPBACK = '127.0.0.1';
-/** The rig's node keys: Patterns' and PlayMap's. */
-const RIG_KEYS = 2;
+/** The rig's node keys: Patterns', PlayMap's and AGMessage's. */
+const RIG_KEYS = 3;
 
 let run;
 let lan;
@@ -54,6 +53,7 @@ before(async () => {
 after(async () => {
   const exits = {};
   const removed = [];
+  const unsealed = [];
   const failed = [];
   // An app whose stop or secret files' removal throws is recorded in exits and said below; the other apps still stop, and
   // each app's temporary folder still goes and the matrix is still written, whatever any of them did.
@@ -61,6 +61,8 @@ after(async () => {
     try {
       exits[name] = await app.stop();
       removed.push(...run.removeSecretFiles(app.secretFiles()));
+      // The sweep has read what it left, or will not run: a file it was to seal a secret in, and did not, goes too.
+      if (app.unsealedFiles) unsealed.push(...run.removeSecretFiles(app.unsealedFiles()));
     } catch (e) {
       exits[name] = { ...exits[name], failed: e.code || e.message };
       failed.push(`${name}: ${e.code || e.message}`);
@@ -71,6 +73,7 @@ after(async () => {
     if (matrix) {
       matrix.measure('exits', exits);
       matrix.measure('tempFoldersLeft', tempLeft);
+      matrix.measure('unsealedFilesRemoved', unsealed);
       matrix.removed(removed);
       matrix.write();
     }
@@ -88,7 +91,7 @@ const lockoutAfter = (r) => S.lockoutAfter(apps.stagewatch, r, [LOOPBACK]);
 
 test('S1b.1 typed 127.0.0.1 addresses link every pair', row({
   id: 'S1b.1',
-  title: "on a laptop with no network, the addresses typed as 127.0.0.1 link every pair: PlayMap follows Patterns, paired by proof; every app's link to the rig is live, Patterns' and PlayMap's speaking with their own node keys; and 127.0.0.1 is counted in neither of the rig's lockout tables",
+  title: "on a laptop with no network, the addresses typed as 127.0.0.1 link every pair: PlayMap follows Patterns, paired by proof; every app's link to the rig is live, each speaking with its own node key, AGMessage's over TLS pinned at the rig's certificate; and 127.0.0.1 is counted in neither of the rig's lockout tables",
   apps: APPS,
   deadlineMs: [READY_MS, LINK_MS],
 }, async (r) => {
@@ -119,7 +122,7 @@ test('S1b.1 typed 127.0.0.1 addresses link every pair', row({
 
   const agm = new AGMessage(run, laptop);
   apps.agmessage = agm;
-  await agm.start(rigAt, READY_MS);
+  await agm.start(rigAt, READY_MS, sw.keyFor('agmessage'));
   const readyAt = Date.now();
   agm.checkReady();
   matrix.said('agmessage', `build ${agm.health.build}`);
@@ -147,26 +150,27 @@ test('S1b.1 typed 127.0.0.1 addresses link every pair', row({
     if (l.host !== `${LOOPBACK}:${DOORS.wire}`) throw new Error(`PlayMap's link to Patterns is to ${l.host}, not ${LOOPBACK}:${DOORS.wire}`);
     return { state: l.state, paired: l.paired, host: l.host };
   }, S.left(readyAt, LINK_MS), "PlayMap's link to Patterns live and paired at 127.0.0.1");
-  // Every link to the rig live at 127.0.0.1, and Patterns' and PlayMap's node links speaking with their own keys, as the rig's
-  // own record says.
+  // Every link to the rig live at 127.0.0.1, and every app's node link speaking with its own key, as the rig's own
+  // record says, and AGMessage's as its own health says it too.
   const links = await until(async () => {
     const l = await S.stagewatchLinks(apps);
     if (!S.allLive(l)) throw new Error(`not every link to the rig is live: ${JSON.stringify(l)}`);
     if (l.playmap.host !== rigAt) throw new Error(`PlayMap's link dials ${l.playmap.host}, not ${rigAt}`);
     const url = (await agm.settings()).stagewatchUrl;
-    if (url !== `http://${rigAt}`) throw new Error(`AGMessage's settings link it to ${url}, not http://${rigAt}`);
+    if (url !== `https://${rigAt}`) throw new Error(`AGMessage's settings link it to ${url}, not https://${rigAt}`);
     return { ...l, agmessage: { ...l.agmessage, url } };
   }, S.left(readyAt, LINK_MS), `every link to the rig live at ${rigAt}`);
   const keyed = await until(async () => {
     const rows = await sw.nodes();
     const wrong = [];
-    for (const [app, id] of [['patterns', ids.patterns], ['playmap', ids.playmap]]) {
+    for (const [app, id] of [['patterns', ids.patterns], ['playmap', ids.playmap], ['agmessage', ids.agmessage]]) {
       const x = rows.find((n) => n.id === id);
       if (!x || x.verified !== 'key' || x.keyId !== sw.keyFor(app).id || x.address !== LOOPBACK) wrong.push(`${app} ${JSON.stringify(x || null)}`);
     }
     if (wrong.length) throw new Error(`not speaking with its own key from 127.0.0.1: ${wrong.join('; ')}`);
     return rows.map((n) => ({ t: n.t, id: n.id, verified: n.verified, keyId: n.keyId, address: n.address }));
-  }, S.left(readyAt, LINK_MS), "Patterns' and PlayMap's node links speaking with their own keys");
+  }, S.left(readyAt, LINK_MS), "every app's node link speaking with its own key");
+  const agmessageKeyed = await S.agmessageKeyed(agm, sw, ids.agmessage, [LOOPBACK], S.left(readyAt, LINK_MS));
   const linkedMs = S.inTime(readyAt, LINK_MS, 'every pair linked at 127.0.0.1');
 
   r.facts = {
@@ -177,6 +181,7 @@ test('S1b.1 typed 127.0.0.1 addresses link every pair', row({
     followed,
     links,
     keyed,
+    agmessageKeyed,
     linkedMs,
   };
   await lockoutAfter(r);
@@ -194,7 +199,7 @@ test("S7.4 no app's address is ever counted", row({
 
 test('S7.1 no secret anywhere', row({
   id: 'S7.1',
-  title: "no secret of the register (the PIN, the apps' tokens, AGMessage's admin and context tokens) in any log, frame, STATE, context, report or capture the run kept",
+  title: "no secret of the register (the PIN, the node keys, the apps' tokens, AGMessage's admin and context tokens) in any log, frame, STATE, context, report or capture the run kept",
   apps: APPS,
   deadlineMs: null,
 }, async (r) => {

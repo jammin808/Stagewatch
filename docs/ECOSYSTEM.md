@@ -192,7 +192,8 @@ proposes into one approval queue.
   laptop, 3 offline: the desk, the doors, Stagewatch's playout links (the one to Patterns proved both ways with LINK, and proved
   again after a dropped connection with the key Patterns enrolled), Patterns' link proving itself on `/ws`, a window granted to
   Patterns and MCP proposing to PlayMap among them — against Patterns at its Round 101 (d7ef79a), PlayMap at d27c894c and
-  AGMessage 0.5.0 (`docs/WHATS_NEXT.md`, 2.23 and 2.24).
+  AGMessage 0.5.0 (`docs/WHATS_NEXT.md`, 2.23 and 2.24). Since then it runs 59 (51, 5 and 3), and AGMessage is at 0.5.1 with a node
+  key of its own.
 - **Security drift.** Auth is only as strong as the weakest node. Use the same key model and lockouts everywhere,
   and send nothing secret on discovery.
 - **Code signing** is still deferred. SmartScreen warnings will cost trust at venues, so sign before a wider

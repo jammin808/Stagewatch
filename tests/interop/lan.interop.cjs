@@ -3,7 +3,7 @@
 // own loopback and every app on its default ports; the driver is the switch (10.99.0.1) and never listens on the Show Bus
 // port (it says hellos only in S1.6's control: an id of its own, from a port of its own, to PlayMap alone). The rig is on the
 // show network as the app runs on a show laptop: on the Show Bus port, serving its certificate beside plain HTTP, and making
-// three node keys: one for Patterns and one for PlayMap, each handed over in that app's own settings, and one handed to
+// four node keys: one each for Patterns, PlayMap and AGMessage, each handed over in that app's own settings, and one handed to
 // nobody, which row S2.7 tries against an id that has a key of its own and row S2.1b gives PlayMap (LINK STAGEWATCH, said
 // as its operator says it at PlayMap's own machine: on its wire at 127.0.0.1, from inside its namespace, so no key crosses
 // this LAN) before giving it its own key again. Patterns' link to the rig speaks LINK on /ws (its Round 96.1): each end proves
@@ -11,12 +11,13 @@
 // Trust is asked; S0.1 reads that between Patterns' start and PlayMap's, and S0.2 asserts it. The rows read PlayMap's link with
 // the rig's certificate pinned and Patterns' link carried over TLS with its key; that neither app ever sends its key in clear off its own machine is held by that app's
 // own tests (Patterns' Round 89.5, PlayMap's PM-2), not read here; the rig's verdict on a node link is read from both ends,
-// the app's link and the rig's own record of it (its `nodes` line). AGMessage is
-// given none (its keyed rows are another unit's). The rig is the room's approval desk and its one verdict, as the app is: the
+// the app's link and the rig's own record of it (its `nodes` line). AGMessage's
+// link is typed https:// with its key, and S2.2 reads it from both ends, the rig's own mark of a key seen in clear among them. A
+// second AGMessage that is given no key runs beside it for row S8.4 alone: the messenger the room only sees. The rig is the room's approval desk and its one verdict, as the app is: the
 // desk rows send a line across it both ways (the bench's assistant proposing a look that the operator approves there, the
 // rig's own line run at Patterns), deciding over HTTP with the operator's PIN; the doors rows read the verdict on its route,
 // the operator frame's `network` and the rig's Companion door, judged by the Companion module's own rule (lib/companion.cjs),
-// with PlayMap configured by the node key bound to it and AGMessage only seen. The VT rows (S4.1–S4.4) run a second rig beside
+// with PlayMap configured by the node key bound to it and an AGMessage without one only seen. The VT rows (S4.1–S4.4) run a second rig beside
 // the room's, in its namespace on ports of its own and off the show network, with playout links to Patterns' and PlayMap's wires,
 // each paired by proof with that app's own token (handed over in that link's own variable of the rig's environment), and stop it
 // once they end (S4.6 leaves its rig up for S4.7, which drops that rig's one connection to Patterns' wire with lan.py's drop and
@@ -34,8 +35,8 @@
 // counted) last but one, and S7.1 (no secret anywhere) last, as it stops the apps to sweep what they left (the rig's
 // certificate's password among the secrets it looks for). After every row both of the rig's lockout
 // tables are read (wrong PINs; wrong view passes: window addresses, viewing codes, crew links), and no address of this LAN is
-// counted in either: Patterns and PlayMap speak with the node keys the rig made for them, AGMessage with none (a request with
-// none is not a guess), and a node key refused for another node's id is not a guess either. Each table's reader is shown to
+// counted in either: Patterns, PlayMap and AGMessage speak with the node keys the rig made for them, S8.4's second AGMessage with
+// none (a request with none is not a guess), and a node key refused for another node's id is not a guess either. Each table's reader is shown to
 // see this LAN's addresses by a control from the switch: the PIN's in S0.1 (a wrong PIN counted, the right one clearing it),
 // the view passes' in S7.1, after the last read (a wrong window address counted; only the end of its minute clears it). When
 // the rows end the apps are stopped, the files each keeps a secret in by design are removed, and the matrix is written,
@@ -59,7 +60,7 @@ const { until, within, fatal, sleep } = require('./lib/inbox.cjs');
 const { Stagewatch, NODE_ID, BUS_PORT } = require('./apps/stagewatch.cjs');
 const { Patterns } = require('./apps/patterns.cjs');
 const { PlayMap, DOORS: PlayMapDoors } = require('./apps/playmap.cjs');
-const { AGMessage } = require('./apps/agmessage.cjs');
+const { AGMessage, PORT: AGM_PORT } = require('./apps/agmessage.cjs');
 const S = require('./lib/scenarios.cjs');
 const E = require('./lib/eye.cjs');
 const { dialLink, kidOf } = require('./lib/link.cjs');
@@ -94,8 +95,10 @@ const CONTEXT_BUILT_MS = 3000;
 const REFUSED_WATCH_MS = 7000;
 /** §14: a context is 64 KiB at most, as the wire carries it. */
 const CONTEXT_BYTES = 64 * 1024;
-/** The rig's node keys: Patterns', PlayMap's, and one handed to nobody (S2.7; S2.1b gives it to PlayMap and takes it back). */
-const RIG_KEYS = 3;
+/** The rig's node keys: Patterns', PlayMap's, AGMessage's, and one handed to nobody (S2.7; S2.1b gives it to PlayMap and takes it back). */
+const RIG_KEYS = 4;
+/** S8.4's second AGMessage, in the first one's namespace: its name in the run's logs and folders, and its port beside the first's. */
+const SEEN = { name: 'agmessage-seen', port: AGM_PORT + 1 };
 /** A stall long enough that the stuck beat is certain before it ends: StuckAfter + 2 × HeartbeatEvery + 5 s. */
 const STALL_MS = 12000;
 /** How far PlayMap's time may be from the rig's own frame read just after it: a frame's age and the reads between them. */
@@ -110,9 +113,10 @@ const DOORS_STUCK_MS = 6500;
 /** The doors' verdict follows a node's lights once a second: a change read within a hello's deadline of the event behind it. */
 const DOORS_MS = HELLO_MS;
 /**
- * Before a doors row acts, the room is ready again: a key refused for a node's id (S2.7's forgery) is kept 30 s
- * (PeerContexts.KeepFor) and lights that node's key row red while nothing of its own is taken, so a row that starts within
- * that time of it waits this long for the room it starts from. A precondition, not a deadline: nothing is measured by it.
+ * Before a doors row acts, the room is ready again: a key refused for a node's id (S2.7's forgeries, S2.1b's free key) is kept
+ * 30 s (PeerContexts.KeepFor), and lights that node's key row red while nothing of its own is taken, amber beside its own key; so a
+ * row that starts within that time of it waits this long for the room it starts from. A precondition, not a deadline: nothing is
+ * measured by it.
  */
 const ROOM_READY_MS = 30000 + DOORS_MS;
 
@@ -130,6 +134,7 @@ before(async () => {
 after(async () => {
   const exits = {};
   const removed = [];
+  const unsealed = [];
   const failed = [];
   // An app whose stop or secret files' removal throws is recorded in exits and said below; the other apps still stop, and
   // each app's temporary folder still goes and the matrix is still written, whatever any of them did.
@@ -137,6 +142,8 @@ after(async () => {
     try {
       exits[name] = await app.stop();
       removed.push(...run.removeSecretFiles(app.secretFiles()));
+      // The sweep has read what it left, or will not run: a file it was to seal a secret in, and did not, goes too.
+      if (app.unsealedFiles) unsealed.push(...run.removeSecretFiles(app.unsealedFiles()));
     } catch (e) {
       exits[name] = { ...exits[name], failed: e.code || e.message };
       failed.push(`${name}: ${e.code || e.message}`);
@@ -147,6 +154,7 @@ after(async () => {
     if (matrix) {
       matrix.measure('exits', exits);
       matrix.measure('tempFoldersLeft', tempLeft);
+      matrix.measure('unsealedFilesRemoved', unsealed);
       matrix.removed(removed);
       matrix.write();
     }
@@ -253,20 +261,20 @@ async function linkProves(sw, pat, from) {
   };
 }
 
-/** The rig's three node keys as the lane hands them out: Patterns', PlayMap's, and the free one, handed to nobody. */
-const rigKeys = () => ({ patterns: apps.stagewatch.keyFor('patterns'), playmap: apps.stagewatch.keyFor('playmap'), free: apps.stagewatch.keyFor('nobody') });
+/** The rig's four node keys as the lane hands them out: Patterns', PlayMap's, AGMessage's, and the free one, handed to nobody. */
+const rigKeys = () => ({ patterns: apps.stagewatch.keyFor('patterns'), playmap: apps.stagewatch.keyFor('playmap'), agmessage: apps.stagewatch.keyFor('agmessage'), free: apps.stagewatch.keyFor('nobody') });
 
 /**
  * What the rig's --state holds of each of its keys now (the node each speaks for and that node's kind, ids and names, never
- * a secret), which must be as the lane handed them out: Patterns' and PlayMap's each bound to its own node, the free key to
- * none. Returns what was read; `when` says when, in the words of a failure.
+ * a secret), which must be as the lane handed them out: Patterns', PlayMap's and AGMessage's each bound to its own node, the free
+ * key to none. Returns what was read; `when` says when, in the words of a failure.
  */
 function boundAsHanded(when) {
   const read = Object.fromEntries(Object.entries(rigKeys()).map(([who, k]) => {
     const saved = apps.stagewatch.savedKeys().find((x) => x.id === k.id);
     return [who, saved ? { node: saved.node, nodeKind: saved.nodeKind } : null];
   }));
-  const handed = { patterns: { node: ids.patterns, nodeKind: 'patterns' }, playmap: { node: ids.playmap, nodeKind: 'playmap' }, free: { node: null, nodeKind: null } };
+  const handed = { patterns: { node: ids.patterns, nodeKind: 'patterns' }, playmap: { node: ids.playmap, nodeKind: 'playmap' }, agmessage: { node: ids.agmessage, nodeKind: 'messenger' }, free: { node: null, nodeKind: null } };
   if (JSON.stringify(read) !== JSON.stringify(handed)) throw new Error(`the keys' bindings ${when} are ${JSON.stringify(read)}, not ${JSON.stringify(handed)}`);
   return read;
 }
@@ -307,7 +315,7 @@ test('S0.1 each app is ready in its own namespace', row({
 
   const agm = new AGMessage(run, lan.host('agmessage'));
   apps.agmessage = agm;
-  await agm.start(sw.address, READY_MS);
+  await agm.start(sw.address, READY_MS, sw.keyFor('agmessage'));
   readyAt = Date.now();
   agm.checkReady();
   matrix.said('agmessage', `build ${agm.health.build}`);
@@ -387,7 +395,7 @@ test('S1.3 AGMessage hears Patterns', row({
 
 test('S1.4 the rig hears all three', row({
   id: 'S1.4',
-  title: "the rig hears Patterns, PlayMap and AGMessage on the Show Bus: its hello table (hellos alone) lists each from its own address, live and unmarked, and its context's peers each live (AGMessage's row its hello's alone), within 5 s of the last app ready",
+  title: "the rig hears Patterns, PlayMap and AGMessage on the Show Bus: its hello table (hellos alone) lists each from its own address, live and unmarked, and its context's peers each live, within 5 s of the last app ready",
   apps: ['stagewatch', 'patterns', 'playmap', 'agmessage'],
   deadlineMs: HELLO_MS,
 }, async (r) => {
@@ -395,7 +403,7 @@ test('S1.4 the rig hears all three', row({
   const read = await S.rigHears(apps.stagewatch, [
     { t: 'patterns', id: ids.patterns, addr: lan.host('patterns').addr },
     { t: 'playmap', id: ids.playmap, addr: lan.host('playmap').addr },
-    { t: 'messenger', id: ids.agmessage, addr: lan.host('agmessage').addr, helloOnly: true },
+    { t: 'messenger', id: ids.agmessage, addr: lan.host('agmessage').addr },
   ], S.left(readyAt, HELLO_MS));
   r.facts = { sinceReadyMs: S.inTime(readyAt, HELLO_MS, 'the rig hearing all three'), ...read };
   await lockoutAfter(r);
@@ -403,7 +411,7 @@ test('S1.4 the rig hears all three', row({
 
 test('S1.5 every app hears the rig', row({
   id: 'S1.5',
-  title: "every app hears the rig: kind main, its --node-id, from the rig's own address where the reader says one, within 5 s of the last app ready (Patterns, whose link follows the rig, draws it no better than that link's record: amber only with the record live and amber, the key taken, and either at level 0 and legacy or at level 1 both ways proved and pinned with the one flag scope (the verdict's scope node, a finding), and the rig's own context, read from the rig, neither amber nor red — or amber only by the links it accepted on /ws at level 0, Show Bus §6 P2 and 13.16.5, each named in the row's facts — with the headline Patterns draws)",
+  title: "every app hears the rig: kind main, its --node-id, from the rig's own address where the reader says one, within 5 s of the last app ready (Patterns, whose link follows the rig, draws it no better than that link's record: amber only with the record live and amber, the key taken, and either at level 0 and legacy or at level 1 both ways proved and pinned with the one flag scope (the verdict's scope node, a finding), and the rig's own context, read from the rig, neither amber nor red — or amber only by the links it accepted on /ws at level 0, Show Bus §6 P2 and 13.16.5, each named in the row's facts — with the headline Patterns draws; AGMessage, whose key reads the rig's context, says that context's own light and headline, held to the same)",
   apps: HOSTS,
   deadlineMs: HELLO_MS,
 }, async (r) => {
@@ -412,7 +420,7 @@ test('S1.5 every app hears the rig', row({
   const own = async () => S.ownLight(await apps.stagewatch.context());
   const patterns = await S.patternsHears(apps.patterns, [{ kind: 'main', id: NODE_ID, addr, linked: true, own }], S.left(readyAt, HELLO_MS));
   const playmap = await S.playmapHears(apps.playmap, [{ t: 'main', id: NODE_ID, addr }], S.left(readyAt, HELLO_MS));
-  const agmessage = await S.agmessageHears(apps.agmessage, [{ t: 'main', id: NODE_ID, addr }], S.left(readyAt, HELLO_MS));
+  const agmessage = await S.agmessageHears(apps.agmessage, [{ t: 'main', id: NODE_ID, addr, own }], S.left(readyAt, HELLO_MS));
   r.facts = { sinceReadyMs: S.inTime(readyAt, HELLO_MS, 'every app hearing the rig'), patterns, playmap, agmessage };
   await lockoutAfter(r);
 }));
@@ -1246,7 +1254,7 @@ function rowsPlaced(ctx, eye, rig) {
 
 test("S9.2 Patterns reads the rig's rows", row({
   id: 'S9.2',
-  title: "Patterns reads this Stagewatch's context by Show Bus 1.3 §6 (Stagewatch 2.24's P1–P8) and its Eye places every row with an end at another node, read beside the rig's own /api/context in the same read: a row to @<Patterns' id> lands on the desk (the link item's on the record edge of the link Patterns holds, which carries the rig's word for it, never as a second edge), a row to an app the Eye draws a card for is a claim edge between that card and the rig's (source told, claim the rig's, in the row's light), and the rest are counted in EYE's unplaced, which equals the rig's own count of them, with no edge cut (left.edges 0) — at these pins every row's end has a card, so the counting half is compared at 0 = 0 and recorded as not exercised; the rig's level-0 link:ws: items (PlayMap's at these pins) light no app green on Patterns by themselves: its card is not green and not drawn by a link of Patterns' own, and STATE's bus.apps row for it is not green",
+  title: "Patterns reads this Stagewatch's context by Show Bus 1.3 §6 (Stagewatch 2.24's P1–P8) and its Eye places every row with an end at another node, read beside the rig's own /api/context in the same read: a row to @<Patterns' id> lands on the desk (the link item's on the record edge of the link Patterns holds, which carries the rig's word for it, never as a second edge), a row to an app the Eye draws a card for is a claim edge between that card and the rig's (source told, claim the rig's, in the row's light), and the rest are counted in EYE's unplaced, which equals the rig's own count of them, with no edge cut (left.edges 0) — at these pins every row's end has a card, so the counting half is compared at 0 = 0 and recorded as not exercised; the rig's level-0 link:ws: items (PlayMap's and AGMessage's at these pins) light no app green on Patterns by themselves: each one's card is not green and not drawn by a link of Patterns' own, and STATE's bus.apps row for it is not green",
   apps: ['stagewatch', 'patterns', 'playmap', 'agmessage'],
   deadlineMs: CONTEXT_MS,
 }, async (r) => {
@@ -1275,7 +1283,8 @@ test("S9.2 Patterns reads the rig's rows", row({
       if (bus && bus.light === 'green') throw new Error(`Patterns' STATE bus.apps says ${id} green`);
       seen[id] = { card: card.light, source: card.source, bus: bus ? bus.light : null, rigSays: level0.includes(id) ? 'level 0 link:ws:' : 'no link:ws: item' };
     }
-    if (!level0.length) throw new Error("the rig's context holds no level-0 link:ws: item, which these pins give it for PlayMap");
+    const missing = [['PlayMap', ids.playmap], ['AGMessage', ids.agmessage]].filter(([, id]) => !level0.includes(id)).map(([who]) => who);
+    if (missing.length) throw new Error(`the rig's context holds no level-0 link:ws: item for ${missing.join(' and ')}, which these pins give it`);
     return { ctx, eye, placed, left, level0, seen };
   }, CONTEXT_MS, "Patterns' Eye placing the rig's rows").catch((e) => {
     if (last) {
@@ -1427,7 +1436,7 @@ test('S7.3 unknown words are refused everywhere', row({
 }, async (r) => {
   r.facts = await S.unknownWordsRefused(apps.patterns, apps.playmap, apps.stagewatch);
   // The desk's word: a line an app's verified verbs do not list is refused there with the words, and becomes no proposal, so
-  // nothing reaches the app (AGMessage's leg waits for its keyed rows).
+  // nothing reaches the app (AGMessage's leg, an approved line that AGMessage itself refuses with words, is not in the lane).
   const desk = {};
   for (const app of ['patterns', 'playmap']) {
     const sent = await apps.stagewatch.api(['peer', app, 'FROBNICATE'], `interop-s7-3-${app}`);
@@ -1596,6 +1605,44 @@ test("S2.1e PlayMap's context says which output the rig's timer feeds", row({
   await lockoutAfter(r);
 }));
 
+test("S2.2 AGMessage's context reaches the rig", row({
+  id: 'S2.2',
+  title: "AGMessage's own context reaches the rig: its link to the rig is connected and its node key accepted (its own health), over TLS pinned at the certificate the rig serves, typed https:// with the key sealed in its settings; the rig's `nodes` line lists its id, a messenger, verified by that key alone, from its own address, and the rig never saw the key in clear; and the rig's row for AGMessage, proved by its key on its node link, says AGMessage's own context's light and headline within 9.5 s; stopped, its settings hold that certificate's pin at the rig's address; started again in its own folders, with nothing typed, its link speaks with the same key, from its sealed settings, over TLS pinned at the same certificate, and a context it built after its stop is held by the rig, its light and headline in a context the rig built after that, within 20 s",
+  apps: ['agmessage', 'stagewatch'],
+  deadlineMs: [HELLO_MS, CONTEXT_MS, GONE_MS],
+}, async (r) => {
+  r.evidence.push(run.log('agmessage-admin.out'), run.log('stagewatch.out'), run.log('agmessage.2.out'));
+  const agm = apps.agmessage;
+  const speaks = (ms) => S.agmessageKeyed(agm, apps.stagewatch, ids.agmessage, [lan.host('agmessage').addr], ms);
+  const keyed = await speaks(HELLO_MS);
+  const from = Date.now();
+  const own = async () => { const c = await agm.context(); return { light: c.light, headline: c.headline }; };
+  const shown = await S.rigShowsContext(apps.stagewatch, ids.agmessage, own, CONTEXT_MS, 'AGMessage');
+  if (!shown.own.headline || shown.own.headline === S.HELLO_ONLY) throw new Error(`AGMessage's own context has the headline ${JSON.stringify(shown.own.headline)}, which a posted context cannot be told by`);
+  r.facts = { keyed, context: shown, ms: S.inTime(from, CONTEXT_MS, "AGMessage's context in the rig's") };
+  await agm.stop();
+  const stoppedAt = Date.now();
+  // Its link reads "pinned" again whenever its key is accepted, a certificate trusted afresh included, so the pin it kept is read
+  // where it keeps it, while nothing runs that could take one.
+  const savedPin = agm.savedPin();
+  await agm.start(apps.stagewatch.address, READY_MS);
+  agm.checkReady();
+  if (savedPin !== apps.stagewatch.tls) throw new Error(`the stopped AGMessage's settings pinned ${savedPin} at the rig's address, not the rig's ${apps.stagewatch.tls}`);
+  const back = Date.now();
+  if ((await agm.context()).node.id !== ids.agmessage) throw new Error('AGMessage came back with another id');
+  const again = await speaks(GONE_MS);
+  // The rig still holds what the stopped server last posted, in the same words: one built after the stop is the restarted server's.
+  const posted = await until(async () => {
+    const at = (await apps.stagewatch.peerContext(ids.agmessage)).at;
+    if (!(at > stoppedAt)) throw new Error(`the context the rig holds was built ${stoppedAt - at} ms before AGMessage stopped`);
+    return { at, heldAt: Date.now() };
+  }, S.left(back, GONE_MS), "a context of AGMessage's own from after its stop, held by the rig");
+  const builtAfter = (ctx) => { if (!(ctx.at > posted.heldAt)) throw new Error(`the rig's context was built ${posted.heldAt - ctx.at} ms before it held AGMessage's new one`); };
+  const context = await S.rigShowsContext(apps.stagewatch, ids.agmessage, own, S.left(back, GONE_MS), 'AGMessage', builtAfter);
+  r.facts.restarted = { savedPin, keyed: again, postedAfterStopMs: posted.at - stoppedAt, context, ms: S.inTime(back, GONE_MS, "AGMessage's context in the rig's again") };
+  await lockoutAfter(r);
+}));
+
 test("S2.3 Patterns' context reaches the rig", row({
   id: 'S2.3',
   title: "Patterns' context reaches the rig: Patterns' link to it live over TLS with its key; the rig's row for Patterns, proved by Patterns' own key on its node link, says Patterns' own CONTEXT light and headline, and a change of them (a deck pairing with Patterns, then leaving) within 9.5 s, there and back",
@@ -1685,7 +1732,7 @@ const ownLights = (ctx) => Object.fromEntries((ctx.items || []).filter((i) => i.
 
 test('S8.1 ready with everything up', row({
   id: 'S8.1',
-  title: "ready for doors with everything up: the rig's one verdict (GET /api/preflight) is ready, Patterns' and PlayMap's heard and context rows green and AGMessage's heard row green (its context row recorded: it posts none without a key), no app's own context holds a red item (S8.0, measured), and every door says the same: the operator frame's network and the Companion module's network_ready",
+  title: "ready for doors with everything up: the rig's one verdict (GET /api/preflight) is ready, Patterns', PlayMap's and AGMessage's heard and context rows green, no app's own context holds a red item (S8.0, measured), and every door says the same: the operator frame's network and the Companion module's network_ready",
   apps: HOSTS,
   deadlineMs: DOORS_MS,
 }, async (r) => {
@@ -1704,18 +1751,14 @@ test('S8.1 ready with everything up', row({
   const verdict = await until(async () => {
     const p = await sw.preflight();
     if (!p.ready || p.stuck) throw new Error(`not ready: ${p.words}`);
-    for (const [who, id] of [['Patterns', ids.patterns], ['PlayMap', ids.playmap]]) {
+    for (const [who, id] of [['Patterns', ids.patterns], ['PlayMap', ids.playmap], ['AGMessage', ids.agmessage]]) {
       for (const check of ['heard', 'context']) {
         const x = doorRow(p, id, check);
         if (!x || x.light !== 'green') throw new Error(`${who}'s ${check} row is ${x ? `${x.light}: ${x.words}` : 'missing'}`);
       }
     }
-    // AGMessage is heard; its context row is recorded, not held: it posts no context until it holds a node key (SW-INT-AG).
-    const ag = doorRow(p, ids.agmessage, 'heard');
-    if (!ag || ag.light !== 'green') throw new Error(`AGMessage's heard row is ${ag ? `${ag.light}: ${ag.words}` : 'missing'}`);
     return p;
-  }, DOORS_MS, 'the doors ready, Patterns and PlayMap heard and their contexts green, AGMessage heard');
-  const agContext = doorRow(verdict, ids.agmessage, 'context');
+  }, DOORS_MS, 'the doors ready, every app heard and its context green');
   const frame = await until(async () => { const n = (await sw.operatorFrame()).network; return n && n.ready === true ? n : null; }, DOORS_MS,
     "the operator frame's network ready");
   const deck = await sw.companion();
@@ -1723,14 +1766,13 @@ test('S8.1 ready with everything up', row({
   if (companion !== 'yes') throw new Error(`the Companion module's network_ready reads ${companion}, not yes: ${JSON.stringify(deck.snapshot && deck.snapshot.network)}`);
   r.facts = {
     ownItems: own, verdict: verdictFacts(verdict), readMs: S.since(t), frame, companion,
-    agmessageContext: agContext ? `${agContext.light}: ${agContext.words}` : 'no row',
   };
   await lockoutAfter(r);
 }));
 
 test('S2.7 a node key cannot speak for another node', row({
   id: 'S2.7',
-  title: "a node key cannot speak for another node: with Patterns' and PlayMap's keys each bound to its own node and the third bound to none, Patterns' key posting PlayMap's id and AGMessage's, PlayMap's posting Patterns' and the free key posting PlayMap's are each refused 403 with Stagewatch's words; no forged word is in the rig's context read at once, in the first it built after the posts (AGMessage's row still its hello's alone) or in any read after, its rows for PlayMap and Patterns stay each app's own, proved by its key on its node link, every key stays bound as it was, and no address is counted",
+  title: "a node key cannot speak for another node: with Patterns', PlayMap's and AGMessage's keys each bound to its own node and the fourth bound to none, Patterns' key posting PlayMap's id, AGMessage's and that of a messenger no app is, PlayMap's posting Patterns', AGMessage's posting Patterns' and the free key posting PlayMap's and AGMessage's are each refused 403 with Stagewatch's words; no forged word, and no row for the messenger no app is, is in the rig's context read at once, in the first it built after the posts or in any read after, its rows for PlayMap, Patterns and AGMessage stay each app's own, proved by its key on its node link, every key stays bound as it was, and no address is counted",
   apps: ['stagewatch', 'patterns', 'playmap', 'agmessage'],
   deadlineMs: null,
 }, async (r) => {
@@ -1740,19 +1782,26 @@ test('S2.7 a node key cannot speak for another node', row({
   const forgedWords = `interop forged ${hex(4)}`;
   const forged = (t, id) => ({ v: 1, node: { t, id, name: forgedWords }, light: 'green', headline: forgedWords, items: [], recent: [], commands: [] });
   const keys = rigKeys();
-  // AGMessage's id is one no app posts a context for here (it is heard by its hello alone), so a forgery the rig applied for it
-  // would stay in every context the rig builds after it; one for PlayMap's or Patterns' id only until that app's next post.
+  // An id no app is and none posts a context for, so a forgery the rig applied for it would stay in every context the rig builds
+  // after it; one for an app's own id only until that app's next post.
+  const nobody = `interop-nobody-${hex(4)}`;
   const tries = [
     { who: "Patterns' key", key: keys.patterns, t: 'playmap', id: ids.playmap,
       words: `this key speaks for patterns ${ids.patterns} — make a key for playmap ${ids.playmap}` },
     { who: "Patterns' key", key: keys.patterns, t: 'messenger', id: ids.agmessage,
       words: `this key speaks for patterns ${ids.patterns} — make a key for messenger ${ids.agmessage}` },
+    { who: "Patterns' key", key: keys.patterns, t: 'messenger', id: nobody,
+      words: `this key speaks for patterns ${ids.patterns} — make a key for messenger ${nobody}` },
     { who: "PlayMap's key", key: keys.playmap, t: 'patterns', id: ids.patterns,
       words: `this key speaks for playmap ${ids.playmap} — make a key for patterns ${ids.patterns}` },
+    { who: "AGMessage's key", key: keys.agmessage, t: 'patterns', id: ids.patterns,
+      words: `this key speaks for messenger ${ids.agmessage} — make a key for patterns ${ids.patterns}` },
     { who: 'the free key', key: keys.free, t: 'playmap', id: ids.playmap,
       words: `playmap ${ids.playmap} speaks with its own key` },
+    { who: 'the free key', key: keys.free, t: 'messenger', id: ids.agmessage,
+      words: `messenger ${ids.agmessage} speaks with its own key` },
   ];
-  // Patterns' and PlayMap's keys each bound to its own node (the binding the rig saves, which is what a refused post could
+  // Patterns', PlayMap's and AGMessage's keys each bound to its own node (the binding the rig saves, which is what a refused post could
   // change, and what shows the reader sees bindings at all), the free key bound to none.
   const before = boundAsHanded('before the posts');
 
@@ -1766,15 +1815,16 @@ test('S2.7 a node key cannot speak for another node', row({
   }
   const answeredAt = Date.now();
 
-  // No forged word anywhere in a context of the rig's, PlayMap's and Patterns' rows each its key's on its node link, and
-  // AGMessage's row still its hello's alone; what each row said.
+  // No forged word anywhere in a context of the rig's, no row for the id no app is, and each app's row its key's on its node link;
+  // what each row said.
   const unforged = (ctx, when) => {
     if (JSON.stringify(ctx).includes(forgedWords)) throw fatal(`the rig's context ${when} shows the forged context: ${JSON.stringify(ctx.peers)}`);
+    const ghost = (ctx.peers || []).find((p) => p.id === nobody);
+    if (ghost) throw fatal(`the rig's context ${when} has a row for ${nobody}, which no app is: ${JSON.stringify(ghost)}`);
     const rows = {};
-    for (const [name, id, own] of [['playmap', ids.playmap, true], ['patterns', ids.patterns, true], ['agmessage', ids.agmessage, false]]) {
+    for (const [name, id] of [['playmap', ids.playmap], ['patterns', ids.patterns], ['agmessage', ids.agmessage]]) {
       const row = (ctx.peers || []).find((p) => p.id === id);
-      const fine = row && (own ? row.verified === 'key' && row.link === 'ws' : row.headline === S.HELLO_ONLY && row.link === '' && row.verified === '');
-      if (!fine) throw fatal(`the rig's row for ${name} ${when} is ${JSON.stringify(row)}, not ${own ? "its key's on its node link" : "its hello's alone"}`);
+      if (!row || row.verified !== 'key' || row.link !== 'ws') throw fatal(`the rig's row for ${name} ${when} is ${JSON.stringify(row)}, not its key's on its node link`);
       rows[name] = { light: row.light, headline: row.headline, verified: row.verified, link: row.link };
     }
     return rows;
@@ -1786,8 +1836,14 @@ test('S2.7 a node key cannot speak for another node', row({
   const builtAfter = unforged(built, 'built after the posts');
   // Then each row agrees with its app's own context, and every read of the rig's on the way is free of the forgery.
   const kept = {};
-  for (const [name, app, id] of [['playmap', apps.playmap, ids.playmap], ['patterns', apps.patterns, ids.patterns]]) {
-    const own = async () => { const c = (await app.context()).json; return { light: c.light, headline: c.headline }; };
+  const contexts = {
+    playmap: async () => (await apps.playmap.context()).json,
+    patterns: async () => (await apps.patterns.context()).json,
+    agmessage: () => apps.agmessage.context(),
+  };
+  for (const [name, read] of Object.entries(contexts)) {
+    const id = ids[name];
+    const own = async () => { const c = await read(); return { light: c.light, headline: c.headline }; };
     kept[name] = await S.rigShowsContext(sw, id, own, CONTEXT_MS, name, (ctx) => unforged(ctx, 'on a later read'));
   }
   r.facts = { refused, atOnce, builtAfter: { ms: built.at - answeredAt, rows: builtAfter }, kept, bindings: { before, after: boundAsHanded('after the refused posts') } };
@@ -3146,53 +3202,80 @@ test("S3.9 Patterns' speaker message the rig took and never answered", row({
 
 test('S8.4 a seen-only node leaving does not block', row({
   id: 'S8.4',
-  title: "AGMessage, which no node key or link configures (only seen), killed: its heard row turns amber within 11 s and the doors stay ready at every read through the gone bound; restarted, its link to the rig is connected again and its row green within 20 s",
+  title: "an app no node key or link configures (only seen) does not hold the doors: a second AGMessage, given no key, beside the first at a port of its own, is heard by the rig from its hello alone, within 5 s of its ready, its own link to the rig viewing the show with no key; killed, its heard row turns amber within 11 s and the doors stay ready at every read through the gone bound; restarted, its link is viewing again and its row green within 20 s; and no request of its, each with no credential, is counted as a guess",
   apps: ['agmessage', 'stagewatch'],
-  deadlineMs: [STALE_MS, GONE_MS, GONE_MS],
+  deadlineMs: [HELLO_MS, STALE_MS, GONE_MS, GONE_MS],
 }, async (r) => {
-  r.evidence.push(run.log('stagewatch.out'), run.log('agmessage.2.out'));
+  r.evidence.push(run.log('stagewatch.out'), run.log(`${SEEN.name}.out`), run.log(`${SEEN.name}.2.out`), run.log(`${SEEN.name}-admin.out`));
   const sw = apps.stagewatch;
-  const agm = apps.agmessage;
-  const before = await until(async () => {
-    const p = await sw.preflight();
-    const heard = doorRow(p, ids.agmessage, 'heard');
-    return p.ready && heard && heard.light === 'green' ? heard : null;
-  }, ROOM_READY_MS, "the doors ready with AGMessage's heard row green");
-  if (before.configured) throw new Error(`AGMessage's heard row is configured by "${before.configured}": it is not only seen`);
-  await agm.kill();
-  const killedAt = Date.now();
-  // At every read until the gone bound has passed: ready, and AGMessage's row never red.
-  const watch = { reads: 0, lights: {} };
-  let amberMs = null;
-  let amber = null;
-  while (S.since(killedAt) < GONE_MS + 2000) {
-    const p = await sw.preflight();
-    const heard = doorRow(p, ids.agmessage, 'heard');
-    if (!p.ready) throw new Error(`AGMessage gone ${S.since(killedAt)} ms closed the doors: ${JSON.stringify(verdictFacts(p))}`);
-    if (heard && heard.light === 'red') throw new Error(`AGMessage's heard row turned red: ${heard.words}`);
-    const light = heard ? heard.light : 'not listed';
-    watch.reads++;
-    watch.lights[light] = (watch.lights[light] || 0) + 1;
-    if (amberMs === null && light === 'amber') { amberMs = S.since(killedAt); amber = heard; }
-    await sleep(250);
+  const host = lan.host('agmessage');
+  const agm = new AGMessage(run, host, SEEN);
+  apps.seen = agm;
+  const facts = {};
+  r.facts = facts;
+  try {
+    await agm.start(sw.address, READY_MS);
+    const upAt = Date.now();
+    agm.checkReady();
+    const id = (await agm.context()).node.id;
+    if (id === ids.agmessage) throw new Error(`the second AGMessage has the first one's id, ${id}`);
+    facts.agmessage = { id, port: SEEN.port, readyMs: agm.readyMs };
+    facts.contextToken = await agm.learnContextToken();
+    // Its link to the rig follows the show with no key (its own word for it, `viewing`), and holds none.
+    const viewing = (ms, what) => until(async () => {
+      const h = await agm.hostHealth();
+      if (h.stage !== 'viewing') throw new Error(`its link to the rig is "${h.stage}", its key ${JSON.stringify(h.stageKey)}`);
+      if ((await agm.settings()).stagewatchKeySet !== false) throw fatal('the second AGMessage holds a node key');
+      return h.stage;
+    }, ms, what);
+    // Its row in the rig's verdict, which nothing configures at any read: what is only seen is the row's whole premise.
+    const heardRow = async () => {
+      const p = await sw.preflight();
+      const heard = doorRow(p, id, 'heard');
+      if (heard && heard.configured) throw fatal(`the second AGMessage's heard row is configured by "${heard.configured}": it is not only seen`);
+      return { p, heard };
+    };
+    const green = (ms, what) => until(async () => {
+      const { p, heard } = await heardRow();
+      if (!p.ready || !heard || heard.light !== 'green') throw new Error(`ready ${p.ready}, its heard row ${JSON.stringify(heard || null)}: ${p.words}`);
+      return heard;
+    }, ms, what);
+    const heardByRig = await S.rigHears(sw, [{ t: 'messenger', id, addr: host.addr, helloOnly: true }], S.left(upAt, HELLO_MS));
+    facts.seen = { ms: S.inTime(upAt, HELLO_MS, "the rig hearing the second AGMessage's hello"), rig: heardByRig.messenger, stage: await viewing(HELLO_MS, "the second AGMessage's link to the rig viewing the show") };
+    const before = await green(ROOM_READY_MS, "the doors ready with the second AGMessage's heard row green");
+    facts.before = { light: before.light, configured: before.configured };
+    await agm.kill();
+    const killedAt = Date.now();
+    // At every read until the gone bound has passed: ready, and its row never red.
+    const watch = { reads: 0, lights: {} };
+    facts.watch = watch;
+    let amber = null;
+    while (S.since(killedAt) < GONE_MS + 2000) {
+      const { p, heard } = await heardRow();
+      if (!p.ready) throw new Error(`the second AGMessage gone ${S.since(killedAt)} ms closed the doors: ${JSON.stringify(verdictFacts(p))}`);
+      if (heard && heard.light === 'red') throw new Error(`the second AGMessage's heard row turned red: ${heard.words}`);
+      const light = heard ? heard.light : 'not listed';
+      watch.reads++;
+      watch.lights[light] = (watch.lights[light] || 0) + 1;
+      if (!amber && light === 'amber') amber = { ms: S.since(killedAt), words: heard.words };
+      await sleep(250);
+    }
+    if (!amber || amber.ms > STALE_MS) throw new Error(`the second AGMessage's heard row was amber ${amber ? `${amber.ms} ms after the kill` : 'never'}, not within ${STALE_MS}: ${JSON.stringify(watch.lights)}`);
+    facts.amber = amber;
+    await agm.start(sw.address, READY_MS);
+    agm.checkReady();
+    const restartedAt = Date.now();
+    const stage = await viewing(GONE_MS, "the second AGMessage's link to the rig viewing the show again");
+    const again = await green(S.left(restartedAt, GONE_MS), "the second AGMessage's heard row green again");
+    facts.restart = { readyMs: agm.readyMs, stage, greenMs: S.inTime(restartedAt, GONE_MS, "the second AGMessage's heard row green again"), words: again.words };
+    await lockoutAfter(r);
+  } finally {
+    // It is this row's alone: stopped here, what it keeps a secret in by design removed, and the rest left for S7.1's sweep. One whose
+    // end throws stays among the apps, whose end tries again and says it.
+    facts.exit = await agm.stop();
+    facts.removed = run.removeSecretFiles(agm.secretFiles());
+    delete apps.seen;
   }
-  if (amberMs === null || amberMs > STALE_MS) throw new Error(`AGMessage's heard row was amber ${amberMs === null ? 'never' : `${amberMs} ms after the kill`}, not within ${STALE_MS}: ${JSON.stringify(watch.lights)}`);
-  await agm.start(sw.address, READY_MS);
-  agm.checkReady();
-  const restartedAt = Date.now();
-  const linked = await until(async () => { const h = (await agm.hostHealth()).stage; return h === 'connected' ? h : null; }, GONE_MS, "AGMessage's link to the rig connected again");
-  const green = await until(async () => {
-    const p = await sw.preflight();
-    const heard = doorRow(p, ids.agmessage, 'heard');
-    return p.ready && heard && heard.light === 'green' ? heard : null;
-  }, S.left(restartedAt, GONE_MS), "AGMessage's heard row green again");
-  r.facts = {
-    before: { light: before.light, configured: before.configured },
-    amber: { ms: amberMs, words: amber.words },
-    watch,
-    restart: { readyMs: agm.readyMs, stage: linked, greenMs: S.inTime(restartedAt, GONE_MS, "AGMessage's heard row green again"), words: green.words },
-  };
-  await lockoutAfter(r);
 }));
 
 test("S2.9 Patterns' key revoked on its live link", row({
@@ -3276,7 +3359,7 @@ test('S7.4 no app\'s address is ever counted', row({
 
 test('S7.1 no secret anywhere', row({
   id: 'S7.1',
-  title: "no secret of the register (the PIN, the apps' tokens, AGMessage's admin and context tokens) in any log, frame, STATE, context, report or capture the run kept",
+  title: "no secret of the register (the PIN, the node keys, the apps' tokens, AGMessage's admin and context tokens) in any log, frame, STATE, context, report or capture the run kept",
   apps: HOSTS,
   deadlineMs: null,
 }, async (r) => {

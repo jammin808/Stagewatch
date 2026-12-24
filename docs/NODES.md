@@ -542,7 +542,7 @@ From Stagewatch's side; AGMessage's own `docs/NODES.md` is its reference.
   messages), with an `X-Request-Id`: the receipt names the message (`refs.messageId`), and the frames carry the speaker's
   acknowledgement of that message.
 - **Its context** goes to `POST /api/peers/context` on change and every 5 s while linked (kept 30 s here); it reads Stagewatch's
-  `/api/context` on connect and every 5 s. Its link runs no LINK yet (0.5.0), so in Stagewatch's context it is `link:ws:<its id>`,
+  `/api/context` on connect and every 5 s. Its link runs no LINK yet (0.5.1), so in Stagewatch's context it is `link:ws:<its id>`,
   amber, "level 0: a bound node key proves it, no LINK" (§4), while its key speaks for its id.
 - **Proposals:** it proposes a message for the speaker's screen to Stagewatch's approval queue (`POST /api/proposals`, target
   `main`), and collects the approved lines aimed at it — its one verb is `notice <text>` — runs them and reports each result.

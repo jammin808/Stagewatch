@@ -318,10 +318,11 @@ class Stagewatch {
     return request('POST', `${this.secure}/api/peers/context`, { headers: { Authorization: 'Bearer ' + key.secret }, body, pin: this.tls });
   }
 
-  /** What --state holds of each node key now: its id, the node it speaks for and that node's kind (ids and names, never a secret). */
+  /** What --state holds of each node key now: its id, the node it speaks for, that node's kind, and the address it was seen in
+   *  clear from (Show Bus 13.6.9: sent with no TLS from another machine), null for one never seen so (ids and names, never a secret). */
   savedKeys() {
     const saved = JSON.parse(fs.readFileSync(this.state, 'utf8'));
-    return (saved.keys || []).map((k) => ({ id: k.id, node: k.node ?? null, nodeKind: k.nodeKind ?? null }));
+    return (saved.keys || []).map((k) => ({ id: k.id, node: k.node ?? null, nodeKind: k.nodeKind ?? null, clearFrom: k.clearFrom ?? null }));
   }
 
   /** A show command over HTTP with the operator's PIN (POST /api/<command>); its receipt, which must say it was applied. */
@@ -377,6 +378,18 @@ class Stagewatch {
     const res = await request('POST', `http://${this.address}/mcp`, { headers: { Authorization: 'Bearer ' + this.pin }, body: { jsonrpc: '2.0', id: 1, method, params } });
     if (res.status !== 200 || !res.json) throw new Error(`the rig answered POST /mcp with ${res.status} ${res.text.slice(0, 160)}`);
     return res.json;
+  }
+
+  /**
+   * The context the rig holds of the show app with this id, as that app posted it, its own `at` in it (MCP get_context with `peer`,
+   * which answers only while the app's key proves it). The rig keeps a post for 30 s (PeerContexts.KeepFor), whoever posted it gone
+   * or not, so its light and headline alone do not say when it came.
+   */
+  async peerContext(id) {
+    const said = await this.mcp('tools/call', { name: 'get_context', arguments: { peer: id } });
+    const c = said.result && said.result.content && said.result.content[0];
+    if (!c || typeof c.text !== 'string' || said.result.isError) throw new Error(`the rig's get_context for ${id} answered ${JSON.stringify(said).slice(0, 300)}`);
+    return JSON.parse(c.text);
   }
 
   /** The show report as the operator's pages read it (GET /report with the PIN): its HTML. */
