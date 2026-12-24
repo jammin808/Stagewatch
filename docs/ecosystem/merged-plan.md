@@ -118,15 +118,19 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 
 **Landed (to 2026-12-24):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
 each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103) and PlayMap
-`7dd2a053` (E6). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
+`7dd2a053` (E6) and `0b6ff033` (E4). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
 green there (run 16) and the lane green at the siblings' heads the same day (heads run 2, started by hand). E13 is Patterns' Round 103, its
 branch's CI green (run 354); the names on a real output and a native reader's eye are still to come. E6 (PlayMap
 `7d9d17fe` to `173afb64`) is on `main`, its CI green there (run 520): the generator `pattern.framecode`, the reader and its report in Core, and the
 command-line tool `PlayMap.FrameRead`; the paper is PlayMap's `docs/FRAMECODE.md`. It has read software-made pictures and encoded clips only: a
-real capture card, a camera, a projector and the pattern drawn by Direct3D 12 are not run. E4 and E7 are being built; the owner said yes to E4,
-with PresentMon in it, on 2026-12-24.
+real capture card, a camera, a projector and the pattern drawn by Direct3D 12 are not run. E4 (PlayMap
+`976a4cc8` to `4a069b1c`; the owner said yes to it, with PresentMon in it, on 2026-12-24) is on `main`, its CI green there (run 523): the kit's 95 checks
+hold in Windows PowerShell 5.1 and in PowerShell 7, and the built folder ran whole on a machine with no graphics card, every line NOT RUN with its
+reason. No figure from a graphics card exists yet: PresentMon recorded nothing on that machine, so its columns wait for the show laptop's first run,
+which is the owner's (O7). K4, the made load, is not built. E7 is being built (Patterns' Round 104), and so is the part of E15 that needs nothing from
+E8, an image sequence as a source for PlayMap's optimise worker.
 
 ### E0. Branches onto `main`
 Merge, never rebase or squash: other papers cite these commits. Per repository: merge, the tree's whole validate, push, CI green.
@@ -151,7 +155,8 @@ they start in; each thread's priority recorded; STATE's figures labelled as cach
 One script on a Windows machine that lists the hardware, runs the checks that machine can answer and writes one evidence folder.
 - It reuses what exists: `docs/round3/lab/`, `bench/r3-present`, `tools/priority-probe`'s node legs (the show machine's figure for
   the default class) and Patterns' `tools/show-machine.ps1`. It adds PresentMon, whose CSV gives the present mode per
-  frame and either `MsUntilDisplayed` (its default columns) or `DisplayedTime` (`--v2_metrics`), never both in one file (2.6.1).
+  frame and either `MsUntilDisplayed` (its default columns) or `DisplayedTime` (`--v2_metrics`), never both in one file (2.6.1). The kit reads the default
+  columns: the present mode, the time to the display and the GPU time.
 - A line it cannot answer is NOT RUN with its reason. It installs nothing without asking, never runs on an armed show, and keeps
   tokens, addresses and names out of the folder. A person reads the folder before it is committed.
 - **First lines, if the laptop allows:** the node's cost at HIGH and NORMAL with its GPU and the desk in front; Independent Flip on

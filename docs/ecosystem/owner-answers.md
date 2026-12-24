@@ -323,6 +323,11 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   merge it onto `main` once its CI is green; build the lab kit (E4) now, with PresentMon (MIT) in it; move the lane to AGMessage 0.5.1 with a key used
   only inside the tests (E5.4); and put stills of one number in one order in PlayMap's image sequences too, not only in the frame reader.
 
+- On the lab kit and the image sequences (2026-12-24): asked whether to push the lab kit, its edits to shared files included (the online build, the
+  display bench, the notices, the README, the roadmap, round 3's plan and two lines of PlayMap's `CLAUDE.md`), with the loop's timing test, and to merge
+  both onto `main` when green: "Yes". Asked the same of the image-sequence work (E15's part that needs nothing from E8), its edits to the desk, the media
+  commands, the shared tests and papers included, once it is reviewed: "Yes".
+
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
 user.email). The AUTHOR follows the repo: Stagewatch --author="jammin808 <b.rohleder@gmail.com>"; Patterns
