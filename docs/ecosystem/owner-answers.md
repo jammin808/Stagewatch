@@ -331,6 +331,13 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
 - On OGraf (2026-12-24): asked "Do you have a system you want to play OGraf graphics on?", with the advice to leave OGraf out for now if not and go straight
   to PlayMap taking in the packages: "No". Read as: O6 stands as a yes to the format, but nothing is built for it until a player is named.
 
+- On the alignment check and stage drawings (2026-12-24): asked whether to push both PlayMap pieces (E11, and E9 with the mend that keeps an imported model
+  to its own folder), their edits to shared files included, once reviewed and mended, and to merge them onto `main` when green: "Yes".
+
+- On two additions to that (2026-12-24): asked whether to push the import mend with five files its first list did not name (the PLY and E57 readers, the
+  survey import's failed words and two test files), and a mend of the desk's right-click entries, which do not show for objects made on a node
+  (`DeskModule.cs`), each once reviewed, and to merge them onto `main` when green: "Yes".
+
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
 user.email). The AUTHOR follows the repo: Stagewatch --author="jammin808 <b.rohleder@gmail.com>"; Patterns
