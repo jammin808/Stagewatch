@@ -123,9 +123,12 @@ async function playmapHears(pm, peers, ms) {
   }, ms, 'PlayMap hearing ' + peers.map((p) => p.t).join(' and '));
 }
 
-/** AGMessage hears each of peers ({ t, id, addr }, addr one address or a list of them): its context's peers list the id, of
- *  that kind, live (green: amber is a peer it has stopped hearing), and its admin's settings list it live from an address its
- *  hellos came from (the context carries no address). Resolves with what it read, and every peer its context lists. */
+/** AGMessage hears each of peers ({ t, id, addr, own }, addr one address or a list of them): its context's peers list the id, of
+ *  that kind, live (green), and its admin's settings list it live from an address its hellos came from (the context carries no
+ *  address). An amber row is a peer it has stopped hearing, with one exception: the Stagewatch its key reads carries that app's own
+ *  light and headline, and that light may be 13.16.5's amber for the links it accepted at level 0, AGMessage's own among them. So
+ *  `own()`, read from that app itself and never from AGMessage, must then say that amber for those links alone, with the very
+ *  headline the row carries, and the read names them. Resolves with what it read, and every peer its context lists. */
 async function agmessageHears(agm, peers, ms) {
   return until(async () => {
     const ctx = await agm.context();
@@ -135,12 +138,17 @@ async function agmessageHears(agm, peers, ms) {
     for (const p of peers) {
       const n = listed.find((x) => x.t === p.t && x.id === p.id);
       if (!n) throw new Error(`AGMessage's context peers have no ${p.t} ${p.id}: ${JSON.stringify(listed.map((x) => `${x.t}:${x.id}`))}`);
-      if (n.light === 'amber') throw new Error(`AGMessage hears ${p.t} ${p.id} but not live: "${n.headline}"`);
+      let ownSaid = null;
+      if (n.light === 'amber' && p.own) {
+        const own = await p.own();
+        if (own.light === 'amber' && own.acceptedLevel0 && own.headline === n.headline) ownSaid = `amber by the links it accepted at level 0: ${own.acceptedLevel0.join(', ')}`;
+      }
+      if (n.light === 'red' || (n.light === 'amber' && !ownSaid)) throw new Error(`AGMessage hears ${p.t} ${p.id} but not live: ${n.light} "${n.headline}"`);
       const h = heard.find((x) => x.t === p.t && x.id === p.id);
       if (!h) throw new Error(`AGMessage's admin settings list no peer ${p.t} ${p.id}`);
       if (h.status !== 'live') throw new Error(`AGMessage's admin settings say ${p.t} ${p.id} is ${h.status}`);
       if (!addrsOf(p).includes(h.address)) throw new Error(`AGMessage heard ${p.t} ${p.id} from ${h.address}, not ${said(addrsOf(p))}`);
-      read[p.t] = { id: n.id, light: n.light, headline: n.headline, address: h.address, status: h.status };
+      read[p.t] = { id: n.id, light: n.light, headline: n.headline, address: h.address, status: h.status, ...(ownSaid ? { own: ownSaid } : {}) };
     }
     return { read, listed: listed.map((x) => `${x.t}:${x.id}`) };
   }, ms, 'AGMessage hearing ' + peers.map((p) => p.t).join(' and '));
@@ -299,6 +307,45 @@ async function rigShowsContext(sw, id, own, ms, what, onRead = null) {
     return { own: { light: mine.light, headline: mine.headline }, rig: { light: row.light, headline: row.headline, verified: row.verified, link: row.link } };
   }, ms, `${what}'s context in the rig's`);
 }
+
+/**
+ * AGMessage's link to the rig speaking with the node key the rig made for it, read from both ends: AGMessage's own health (its link
+ * connected, its key accepted, over TLS pinned at the certificate the rig serves, as the rig's ready line says it), its settings (the
+ * https:// address that was typed, the key sealed in the file they are kept in) and the rig (one node link of that id, a messenger,
+ * proved by that key, from one of `addrs`; and no mark that it saw that key in clear). The rig marks a key only when it comes in
+ * clear from another machine, never at 127.0.0.1 or from an address of its own (WebServer.NoteClear), so the mark's absence says
+ * something on the LAN alone: a row on one host does not claim it. Resolves with what was read, within ms.
+ */
+async function agmessageKeyed(agm, sw, id, addrs, ms) {
+  const key = sw.keyFor('agmessage');
+  return until(async () => {
+    const h = await agm.hostHealth();
+    const tls = (h.tls && h.tls.link) || {};
+    const wrong = [];
+    if (h.stage !== 'connected') wrong.push(`its link is "${h.stage}"`);
+    if (!h.stageKey || h.stageKey.state !== 'accepted') wrong.push(`its key is ${JSON.stringify(h.stageKey)}`);
+    if (tls.on !== true || tls.pinned !== true || tls.problem || hexOf(tls.fp) !== hexOf(sw.tls)) {
+      wrong.push(`its link's TLS is ${JSON.stringify({ on: tls.on, pinned: tls.pinned, problem: tls.problem, fp: tls.fp })}, not pinned at the rig's ${sw.tls}`);
+    }
+    const set = await agm.settings();
+    if (set.stagewatchUrl !== `https://${agm.url.replace(/^\w+:\/\//, '')}`) wrong.push(`a key is typed beside the address ${set.stagewatchUrl}, not an https:// one`);
+    if (set.stagewatchKeySet !== true) wrong.push('its settings hold no key');
+    const inClear = agm.keyInClear();
+    if (inClear.settings) wrong.push('its settings file holds a secret in clear');
+    const rows = (await sw.nodes()).filter((n) => n.id === id).map(({ t, verified, keyId, address, links }) => ({ t, verified, keyId, address, links }));
+    if (rows.length !== 1 || rows[0].t !== 'messenger' || rows[0].verified !== 'key' || rows[0].keyId !== key.id || rows[0].links !== 1 || !addrs.includes(rows[0].address)) {
+      wrong.push(`the rig's record of its node link is ${JSON.stringify(rows)}`);
+    }
+    const saved = sw.savedKeys().find((k) => k.id === key.id);
+    if (!saved || saved.node !== id || saved.nodeKind !== 'messenger') wrong.push(`its key in --state is bound to ${JSON.stringify(saved || null)}`);
+    else if (saved.clearFrom !== null) wrong.push(`the rig saw its key in clear from ${saved.clearFrom}`);
+    if (wrong.length) throw new Error(`AGMessage does not speak with its own node key over the rig's TLS: ${wrong.join('; ')}`);
+    return { link: { stage: h.stage, key: h.stageKey.state, url: set.stagewatchUrl, tls: { on: tls.on, pinned: tls.pinned } }, keyInClear: inClear, rig: rows[0] };
+  }, ms, "AGMessage's link speaking with its own node key");
+}
+
+/** A certificate's fingerprint as its hex alone: no scheme word, no colons, lower case. */
+const hexOf = (fp) => String(fp || '').toLowerCase().replace(/^sha256:/, '').replace(/[^0-9a-f]/g, '');
 
 /**
  * Every app's view of its Stagewatch link, as each publishes it: PlayMap's STATE link (its state, the address it dials and
@@ -494,8 +541,10 @@ async function noSecretAnywhere({ run, matrix, apps }) {
 
   const removed = [];
   const exits = {};
+  let keyInClear = null;   // where AGMessage's stopped server left its node key in clear, before the files it may be in are removed
   for (const [name, app] of Object.entries(apps).reverse()) {
     exits[name] = await app.stop();
+    if (app === apps.agmessage) keyInClear = app.keyInClear();
     removed.push(...run.removeSecretFiles(app.secretFiles()));
   }
   const secretsDir = run.secrets.dir;
@@ -513,12 +562,12 @@ async function noSecretAnywhere({ run, matrix, apps }) {
   if (result.found.length) {
     throw new Error(`a secret where none may be: ${result.found.map((f) => `${f.where.startsWith('/') ? run.rel(f.where) : f.where} holds ${f.names.join(', ')}`).join('; ')}`);
   }
-  return { swept: { files: result.files, bytes: result.bytes }, secrets: run.secrets.names(), captured, removed, exits };
+  return { swept: { files: result.files, bytes: result.bytes }, secrets: run.secrets.names(), captured, removed, exits, agmessageKeyInClear: keyInClear };
 }
 
 module.exports = {
   ownLight,
-  patternsHears, playmapHears, agmessageHears, rigHears, oneIdOnePeer, playmapUnmarked, playmapMarksConflict, rigShowsContext,
+  patternsHears, playmapHears, agmessageHears, rigHears, oneIdOnePeer, playmapUnmarked, playmapMarksConflict, rigShowsContext, agmessageKeyed,
   playmapFollowsPatterns, unknownWordsRefused, noSecretAnywhere,
   stagewatchLinks, allLive, stillHeld, readLockout, lockoutAfter, nobodyCounted, namesAddress, since, left, inTime, HELLO_ONLY,
 };

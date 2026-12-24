@@ -31,7 +31,7 @@ the build or tests of the result.
 |---|---|---|
 | §1 working rules, §10 evidence contract | Taken | They agree with "attempts are not facts". PASS, FAIL, BLOCKED or NOT RUN with the environment named; a simulated pass never clears a hardware gate. E4 uses the record |
 | B0 baseline | Done here (§1) | Repeated at each unit's start by R6 |
-| I1 prove the existing connection | Mostly built | The interop lane (`tests/interop`, `docs/BUILD.md`) runs the four apps on one LAN and one laptop. A lost answer to a GO is row S4.9 (E5.2) and PlayMap's timer row S2.1e (E5.3). Left: AGMessage's current version (E5.4) |
+| I1 prove the existing connection | Mostly built | The interop lane (`tests/interop`, `docs/BUILD.md`) runs the four apps on one LAN and one laptop. A lost answer to a GO is row S4.9 (E5.2) and PlayMap's timer row S2.1e (E5.3); AGMessage runs at 0.5.1 with a node key of its own, row S2.2 (E5.4). Left: AGMessage's rows with the desk, in WHATS_NEXT |
 | I2 interchange records | Mostly built | Event trace: receipts, request ids and `unconfirmed` (Show Bus §3, §13). Stage view: MVR in, not a private format (E9). Media descriptor: E8's manifest. Preview lease: round 3's texture work |
 | Asset Studio A1, A3 | Reshaped | Patterns already has the keyframed lower-third designer, branding and the CSV or Excel people sheet. What is missing is export (E7, E8). No separate application until a user needs one without Patterns (§2.1, O8) |
 | Asset Studio A2, 3D stills | Later, smaller | E12, with Blender run as a separate program |
@@ -119,8 +119,9 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 **Landed (to 2026-12-23):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
 each with its CI green; since then Stagewatch `68f8a87` (E5.1 to E5.3) and Patterns `3821d9b` (Round 103). E1 (PlayMap `67a07d01`), E2
 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
-`fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4, AGMessage's current version, waits for the owner's word on its key;
-until then the nightly run at the siblings' heads is red by AGMessage 0.5.1 alone (`docs/WHATS_NEXT.md`). E13 is Patterns' Round 103, its
+`fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
+on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; run here at the pins and at the siblings'
+heads, no online run read yet (`docs/WHATS_NEXT.md`). E13 is Patterns' Round 103, its
 branch's CI green (run 354); the names on a real output and a native reader's eye are still to come. E6 is being built. E4 waits for the
 owner.
 

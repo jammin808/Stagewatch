@@ -715,7 +715,7 @@ running app on a network: two copies of one install for the conflict, an old cer
 - **The rig on the show network, in the lane (SW19.13).** On the LAN the rig runs as the app runs on a show laptop: on the
   Show Bus port (`--bus 9928`), serving its certificate beside plain HTTP on its one port (`--tls`, in a folder of its own in
   its home, so a restart serves the one its peers pinned) and making three node keys, one handed to Patterns and one to
-  PlayMap in their own settings, one to nobody; AGMessage is given none. The rows read PlayMap's link with the rig's
+  PlayMap in their own settings, one to nobody; AGMessage is given none (*since then (E5.4):* it has one, the rig's fourth). The rows read PlayMap's link with the rig's
   certificate pinned and Patterns' link carried over TLS with its key; that neither app ever sends its key in clear off its
   own machine is held by its own tests (Patterns' Round 89.5, PlayMap's PM-2), not by the lane. The rig's `heard` line reads
   its hello table, hellos alone, so a row of the rig hearing an app is that app's hello, never its node link or its posted
@@ -848,7 +848,8 @@ running app on a network: two copies of one install for the conflict, an old cer
     a playout link; a cue (`--cue`) against the real apps; the TLS carrier to PlayMap.
 - **Interop rows that wait on another app.** Each is named here and not in the lane, which holds only rows that pass:
   - S2.2 and S2.5 (AGMessage's context reaching the rig, and AGMessage reading the rig's) are AGMessage's rows (SW-INT-AG):
-    they come with the lane giving AGMessage a key of its own (0.5.0 posts no context without one).
+    they come with the lane giving AGMessage a key of its own (0.5.0 posts no context without one). *Since then (E5.4):* the lane
+    gives it one and S2.2 is in it; S2.5 is not.
   - *Since 2.21 (SW21.9):* the show laptop runs the rig on its Show Bus with node keys for Patterns and PlayMap, and S1c.3
     watches it for two minutes with every app linked and the laptop's addresses never counted; the offline laptop is a
     topology of its own (`offline`, its loopback alone), where S1b.1 links every pair at 127.0.0.1; and S7.4 on all three
@@ -871,7 +872,8 @@ running app on a network: two copies of one install for the conflict, an old cer
     S3.4, S6.2b), the doors (S6.3, S8.1–S8.4) and S7.3's desk word (a line an app does not list is refused at the rig's
     desk) are in the lane at the pins as they were. S8.1 holds Patterns' and PlayMap's heard and context rows green and
     AGMessage's heard row green; AGMessage's context row stays amber ("no context held") until SW-INT-AG gives it a node
-    key, so 'ready for doors' is held on two of the three apps' contexts. Not in them: S7.3's AGMessage leg (an approved
+    key, so 'ready for doors' is held on two of the three apps' contexts (*since then (E5.4):* it holds one, and all three rows are
+    held green). Not in them: S7.3's AGMessage leg (an approved
     unknown line for AGMessage failed with words) moves to SW-INT-AG under the slip rule (R3), AGMessage holding no key in
     the lane, and this train's S7.3 covers Patterns and PlayMap; S6.3's `link:stage-left` (a playout link to
     PlayMap red while it is gone) waits for a playout link on the room's rig (the VT rows run a rig of their own, SW20.13,
@@ -885,7 +887,8 @@ running app on a network: two copies of one install for the conflict, an old cer
     any node key can close the doors for 30 s by posting for an unkeyed node that is heard. The lane reads the doors (S8.1)
     before S2.7, and each later doors row waits up to 35 s for the room to be ready before it acts, a precondition and not
     a measured deadline. Whether a refused post for an unkeyed node should light red at all is Stagewatch's to decide with
-    SW-INT-AG, when AGMessage holds a key. (b) Patterns' link to the rig restarts once it learns the rig's room name from
+    SW-INT-AG, when AGMessage holds a key. *Since then (E5.4):* it holds one, so S2.7's refused posts leave its key row amber, not red,
+    and no row of the lane reads the red one; the question itself, for any app heard with no key, is still open. (b) Patterns' link to the rig restarts once it learns the rig's room name from
     its hello, so a row that pulls the rig's cable straight after the rig's restart (S6.1b) can catch that restart and read
     Patterns as off; S6.1 now ends only once Patterns follows the rig under its hello's name. That restart is Patterns'
     link's, to be named to its next round.
@@ -990,7 +993,8 @@ running app on a network: two copies of one install for the conflict, an old cer
   276 of the pin's history away from its pin; PlayMap's main is 8 commits behind its pin; AGMessage's 14 after it), and the
   report says so; at the working branches (Patterns and PlayMap at their pins, AGMessage's 0.5.1 head 11 commits after its pin)
   S6.1, S6.1b and S1c.1 fail, because 0.5.1's link to the rig says `viewing`, not `live`, without a key from the rig.
-  AGMessage's pin moves past 0.5.0 only with the lane giving it a key (the rows SW19.13 carries).
+  AGMessage's pin moves past 0.5.0 only with the lane giving it a key (the rows SW19.13 carries). *Since then (E5.4):* both have
+  landed together, at 0.5.1.
 - **Only if a sibling turns private: make `SIBLINGS_READ_TOKEN`.** Since 2026-12-22 both workflows read the three repositories,
   which are public, with the job's own read-only token when the secret is not there, so nothing waits for it (the sections below
   that say the job fails until it exists were written before). A private sibling fails its checkout until it is made. On GitHub: Settings → Developer settings → Personal access
@@ -1143,7 +1147,7 @@ maintainer's too.
   beside its fingerprint, and neither the bench nor the rig could stand in for that press then. *Since then (2.22, SW22.4p):*
   the pins are the siblings' pushed heads and the lane stands in for the person's press; what it proves there is in "The lane at
   the siblings' heads (SW22.4p)" under 2.22 below. Not proved: AGMessage's
-  keyed rows (S2.2, S2.5, S3.1, S3.2, S3.8 and S7.3's AGMessage leg, SW-INT-AG), PlayMap letting go of a gone Patterns' blackout
+  keyed rows (S2.2, *in the lane since E5.4*, S2.5, S3.1, S3.2, S3.8 and S7.3's AGMessage leg, SW-INT-AG), PlayMap letting go of a gone Patterns' blackout
   (S6.4, S6.7) and AGMessage's stuck row (S6.2c), each waiting on its app; discovery with no network (S1b.2, Show Bus 1.4); PlayMap
   proposing (S3.6); windows (S5.*) and the MCP desk rows (S3.5, S3.7), which are 2.22's; a cue, or the TLS carrier, against a real
   app; and anything of Windows, a GPU, a real display or a real network: the lane runs on one Linux kernel. CI's interop job has
@@ -1339,8 +1343,8 @@ too.
     decide), Settings saying with HTTPS off that apps cannot link with keys, the wrong-proof table and LINK counts on the desk, in
     the context and the AI facts, the reply bound and a side call's `X-Request-Id`.
   - **What the lane does not prove yet**: PlayMap drawing and withdrawing a window (S5.2, S5.3, its PM-W), Patterns asking for a
-    window itself (`NODES ASK WINDOW`), AGMessage's stuck row (S6.2c) and keyed rows, PlayMap's P3 timer row (*since then (E5.3):* row
-    S2.1e reads it), AGMessage 0.6.0 (another session's branch; the pin stays at 0.5.0), and anything of Windows, a GPU, a display or a real network.
+    window itself (`NODES ASK WINDOW`), AGMessage's stuck row (S6.2c) and keyed rows (*since then (E5.4):* S2.2 alone is in it), PlayMap's P3 timer row (*since then (E5.3):* row
+    S2.1e reads it), AGMessage 0.6.0 (another session's branch; the pin stays at 0.5.0, *0.5.1 since E5.4*), and anything of Windows, a GPU, a display or a real network.
   - **Words owed to the contract, for Show Bus 1.4's edit**: `refs.sharedProposal` as a string (§3 words refs "by number"), the
     scope word above, and the black end on a later reconnect. AGMessage's copy of 1.3 has not landed, so the Landed line still
     names Stagewatch, Patterns and Mapper.
@@ -1549,7 +1553,7 @@ What each unit moved to another, and left, as written when it landed (*since the
     (SW22.11):* at Patterns' fb56b4e its link is level 1, proved both ways, with no Trust press; it is amber, not green, by the
     verdict's scope word (below, "The lane at Patterns' Round 96"). PlayMap's
     P3 timer row (above; *since then (E5.3):* read, row S2.1e). AGMessage 0.6.0, which is another session's branch and not
-    its main; its pin stays at 0.5.0. PlayMap's early STATE still
+    its main; its pin stays at 0.5.0 (*0.5.1 since E5.4*). PlayMap's early STATE still
     marks `malformed` (the finding under "The VT rows"; *since then (SW22.11p):* closed at Mapper 031c9a3, S4.2 reading no
     `malformed` flag and no count). And everything the paragraph above lists as not proved.
 - **Release B's doors: Companion TCP and OSC through the gate, and a deck's grant waits for the operator (SW22.8; G14, G20).**
@@ -1956,7 +1960,7 @@ enrolled key is sealed by the same `ProtectedKey` that the DPAPI check holds; it
   waits for a netfilter step in `lan.py`, and is held against the scripted peer meanwhile (*since then (E5.2):* S4.9 loses a GO's
   answer on PlayMap's link, which keeps no receipts; S4.8 is still open, below, "The merged plan's lane rows"); S4.7 on a CI
   runner's kernel (one without `CONFIG_INET_DIAG_DESTROY` fails it in its words; *since then:* it passed there, `main`'s run 12); nothing of S14 over the real
-  link; PlayMap at level 1; AGMessage 0.6.0 (another session's branch; the pin stays at 0.5.0); and anything of Windows, a GPU, a
+  link; PlayMap at level 1; AGMessage 0.6.0 (another session's branch; the pin stays at 0.5.0, *0.5.1 since E5.4*); and anything of Windows, a GPU, a
   display or a real network. 2.22's list (*What the lane does not prove yet*, above) stands otherwise.
 - **Open, for a later mends unit: the e2e lane's browser page-frame checks** (`tests/e2e/pages.e2e.cjs`'s "draws a frame … inside a
   window" for `/countdown`, `/audience` and `/holding`) have failed now and then while another tree's suite ran beside them, and
@@ -2503,7 +2507,8 @@ crafted master licence file rejected, and an owner-only file and its backup writ
   amber `link:ws:` item at level 0. It waits for Mapper's PM-9b (LINK on 9941) and PM-9c (LINK on `playmap.lines.v1`); PlayMap's
   context posted to Patterns over a PeerLink (its PM-12) has not landed either.
 - **AGMessage at level 0 too**: 0.5.0 runs no LINK, so its node link is an amber `link:ws:` item; AGMessage 0.6.0 is another
-  session's branch, and the pin stays at 0.5.0.
+  session's branch, and the pin stays at 0.5.0. *Since then (E5.4):* the pin is 0.5.1, which runs no LINK either; rows S2.2 and S9.2 read
+  that item.
 - **Patterns' hello does not say `cap peerlink` yet** (its 98.10, at ff01e34), and Stagewatch never decides LINK by it (a cap is a
   hint, 13.4.2). 2.23's words on what ends each of its not-kept conformance rows stand, the Stagewatch link's S1 and S14 among them.
 - **The contract question: an operator's CLOSE over a line wire**, carried from 2.23. Patterns' Nodes page CLOSE ends an app link
@@ -3119,7 +3124,49 @@ Lane rows alone: nothing of the product changed.
   LAN S4.7, S6.1, S6.1b, S3.8, S3.9 and S8.4, on the laptop S1c.1 and S1c.3, offline S1b.1, and S7.4 behind them in each. S4.7 fails there
   before its drop, not by the runner's kernel. Patterns' and PlayMap's heads were in the same run and no red row names either. It gates
   nothing, and stays red each night until E5.4: the lane at AGMessage 0.5.1, with a key of its own or its rows reading `viewing`, the owner's
-  to say.
+  to say. *Since then (E5.4):* the owner said a key, and the cause is closed here: the whole lane, run here on
+  2026-12-24 at the siblings' `main` heads (below), is green, every row named above in it. The nightly run on GitHub has not run it yet.
+- **AGMessage at 0.5.1, with a node key of its own (E5.4, row S2.2).** The owner said yes to both on 2026-12-24. Nothing of
+  Stagewatch's product changed; Patterns' and PlayMap's pins did not move.
+  - **The key.** The rig makes one more (four on the LAN, three on the laptop and offline). It is new each run, in the register the
+    sweep looks for, and handed to AGMessage in its own settings file before its first start, where its server seals it. The address
+    beside it is typed `https://`.
+  - **What S2.2 holds.** AGMessage's own health: connected, the key accepted, over TLS pinned at the rig's certificate. The rig's `nodes`
+    line: that id, a messenger, verified by that key; and the rig's own mark of a key seen in clear, absent. The rig's row for AGMessage
+    says AGMessage's own light and headline. Stopped, its settings hold the pin of the rig's certificate; restarted with nothing typed, its
+    link is accepted, pinned and proved again, and the rig holds a context AGMessage built after the stop. The rig keeps a post for 30 s and
+    its words are the same either side of a restart, so the row goes by the context's own time (`at`), read through the rig's MCP
+    `get_context`. The laptop's S1c.3 and offline's S1b.1 read the link and the rig's record of it: not the context, not the restart, and
+    nothing of a key in clear, which the rig marks only from another machine.
+  - **The rows that held it without a key.** S1.4 holds its context row as the others'. S2.7 adds AGMessage's key to the posts refused, and a post
+    for a messenger no app is, whose forged row nothing would overwrite. S8.1 holds its context row green. S1.5 reads what AGMessage now draws of
+    the rig: the rig's own light, amber only by the links it accepted at level 0. S9.2 names both level-0 links. S8.4, the app only seen, runs a
+    second AGMessage that is given no key: heard by its hello alone, `viewing`, and never a reason to hold the doors.
+  - **The two open questions, read from the running apps.** The rig serves TLS on the laptop and offline too, so `https://127.0.0.1` is
+    typed everywhere. AGMessage's `data/settings.json.bak` holds the key as typed after its server's first save, and until its second, which
+    is the certificate's pin, or the context token it makes when that is first read, and a pin within 0.1 s of the seal falls into the first
+    save. So the copy stood in clear in some runs as S1b.1 was read, and in none at the sweep, whose own reading of the token comes first.
+    The driver removes that file before the sweep either way.
+  - **The faults put in.** Each alone, each red, each taken out. The free key in AGMessage's place: S2.2 (the rig's record names
+    another key's id) and every row that reads the keys' bindings. The key typed `http://` on the LAN: S2.2 (no TLS, no pin, "the rig saw
+    its key in clear from 10.99.0.5"), and S1.5, where Patterns draws the rig's own amber for it. The backup file: with the server's first
+    copy put back as it stops, the sweep is green while the driver names the file and S7.1 red when it does not
+    (`settings.json.bak holds stagewatch.nodeKey…`). Left out without that, offline stayed green, for the reason above.
+    Then, for what a restart and a dead server hide: a restarted server that posts no context leaves S2.2 red ("the context the rig holds was
+    built 250 ms before AGMessage stopped"), and so does one that saves no pin, though its link reads pinned. Offline, a server that ends before
+    it seals the key, and one that seals it and leaves the clear one beside it, are each red (the second by the sweep, which names
+    `data/settings.json`), and that file is gone after the run and named in the matrix.
+  - **For PlayMap (its owner's), seen by the first of them.** PlayMap decides whether it collects a desk's approved lines when it dials, from the
+    hello heard by then. Started with the rig's address in its settings, it dials before any hello, so it collects none until it is linked
+    again. S2.1b and S2.1d link it again in every whole run, which is why S3.5 and S3.7 pass; they were red where those two stopped early. No
+    row holds PlayMap's first link to it.
+  - **For AGMessage (its owner's).** An install whose settings still hold a key in clear (typed by hand, or kept from 0.2) is sealed at the next start, but
+    `settings.json.bak` keeps the clear copy until some later save; a second save as the key is sealed would end it.
+  - **The runs.** The first whole run was red on the LAN (S1.5) and the laptop (S1c.3), S7.4 behind each: the lane still asked AGMessage to draw the
+    rig green, and with a key it draws the rig's own amber. Then, `tools/test.sh build unit interop` whole at the pins: the unit suite 6256
+    passed, 0 failed; the self-checks 79 and 44; LAN 51 of 51, the laptop 5 of 5, offline 3 of 3. The lane again, the nightly's way
+    (`SW_INTEROP_HEADS=1`), at Patterns 3821d9b, Mapper ed891283 and AGMessage 4415e6e (0.5.1's code): the same 51, 5 and 3.
+  - **What it leaves open.** S2.5, AGMessage's rows with the desk (S3.1, S3.2, S3.8 as its own, S7.3's leg), its stuck row (S6.2c), and 0.6.0.
 
 ## Lab line LB-1 — finding apps on one machine with no network (Show Bus 1.4's carrier)
 

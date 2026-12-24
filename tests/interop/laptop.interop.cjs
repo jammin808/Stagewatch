@@ -9,9 +9,8 @@
 // the laptop's address. Each table's reader is shown to see those two addresses by a control from each: the PIN's in S1c.1
 // (a wrong PIN counted, the right one clearing it), the view passes' in S7.1, after the last read (a wrong window address
 // counted; only the end of its minute clears it). The rig runs as the show laptop runs the app: on the Show Bus port, serving
-// its certificate beside plain HTTP, and making two node keys, one for Patterns and one for PlayMap, each handed over in that
-// app's own settings (AGMessage is given none: its keyed rows are another unit's); so every app that dials it speaks with a
-// credential, or with none, and none is a guess. S1c.3 watches the laptop for two minutes with every app linked, and S7.4
+// its certificate beside plain HTTP, and making three node keys, one each for Patterns, PlayMap and AGMessage, each handed over in
+// that app's own settings; so every app that dials it speaks with a credential, and none is a guess. S1c.3 watches the laptop for two minutes with every app linked, and S7.4
 // reads that no row counted any address and that neither table counts one at the end. When the rows end the apps are
 // stopped, the files each keeps a secret in by design are removed, and the matrix is written, whatever happened.
 //
@@ -39,8 +38,8 @@ const HELLO_MS = 5000;
 const LINK_MS = 20000;
 /** What the maintainer types on one machine. */
 const LOOPBACK = '127.0.0.1';
-/** The rig's node keys: Patterns' and PlayMap's. */
-const RIG_KEYS = 2;
+/** The rig's node keys: Patterns', PlayMap's and AGMessage's. */
+const RIG_KEYS = 3;
 /** S1c.3 watches the laptop this long with every app linked: past a minute's lockout window twice over. */
 const WATCH_MS = 120000;
 /** S1c.3 reads the lockout tables this often during its watch. */
@@ -63,6 +62,7 @@ before(async () => {
 after(async () => {
   const exits = {};
   const removed = [];
+  const unsealed = [];
   const failed = [];
   // An app whose stop or secret files' removal throws is recorded in exits and said below; the other apps still stop, and
   // each app's temporary folder still goes and the matrix is still written, whatever any of them did.
@@ -70,6 +70,8 @@ after(async () => {
     try {
       exits[name] = await app.stop();
       removed.push(...run.removeSecretFiles(app.secretFiles()));
+      // The sweep has read what it left, or will not run: a file it was to seal a secret in, and did not, goes too.
+      if (app.unsealedFiles) unsealed.push(...run.removeSecretFiles(app.unsealedFiles()));
     } catch (e) {
       exits[name] = { ...exits[name], failed: e.code || e.message };
       failed.push(`${name}: ${e.code || e.message}`);
@@ -80,6 +82,7 @@ after(async () => {
     if (matrix) {
       matrix.measure('exits', exits);
       matrix.measure('tempFoldersLeft', tempLeft);
+      matrix.measure('unsealedFilesRemoved', unsealed);
       matrix.removed(removed);
       matrix.write();
     }
@@ -127,7 +130,7 @@ test('S1c.1 every app hears every other on one laptop', row({
 
   const agm = new AGMessage(run, laptop);
   apps.agmessage = agm;
-  await agm.start(rigAt, READY_MS);
+  await agm.start(rigAt, READY_MS, sw.keyFor('agmessage'));
   const readyAt = Date.now();
   agm.checkReady();
   matrix.said('agmessage', `build ${agm.health.build}`);
@@ -169,7 +172,7 @@ test('S1c.1 every app hears every other on one laptop', row({
     if (l.playmap.host !== rigAt) throw new Error(`PlayMap's link dials ${l.playmap.host}, not ${rigAt}`);
     if (l.patterns.name !== LOOPBACK && l.patterns.name !== room) throw new Error(`Patterns follows ${l.patterns.name}, not ${LOOPBACK} or ${room}`);
     const url = (await agm.settings()).stagewatchUrl;
-    if (url !== `http://${rigAt}`) throw new Error(`AGMessage's settings link it to ${url}, not http://${rigAt}`);
+    if (url !== `https://${rigAt}`) throw new Error(`AGMessage's settings link it to ${url}, not https://${rigAt}`);
     return { ...l, agmessage: { ...l.agmessage, url } };
   }, S.left(readyAt, LINK_MS), `every link to the rig live at ${rigAt}`);
 
@@ -201,7 +204,7 @@ test('S1c.2 PlayMap follows Patterns at 127.0.0.1', row({
 
 test('S1c.3 the rig on the laptop, and nobody locks the laptop out', row({
   id: 'S1c.3',
-  title: "the rig on the show laptop's Show Bus: it hears every app from the laptop's own addresses and every app hears it; Patterns and PlayMap speak with their own node keys; then for two minutes, with every app linked, neither of the rig's lockout tables counts 127.0.0.1 or the laptop's address at any read",
+  title: "the rig on the show laptop's Show Bus: it hears every app from the laptop's own addresses and every app hears it; Patterns, PlayMap and AGMessage speak with their own node keys, AGMessage's over TLS pinned at the rig's certificate; then for two minutes, with every app linked, neither of the rig's lockout tables counts 127.0.0.1 or the laptop's address at any read",
   apps: APPS,
   deadlineMs: [HELLO_MS, WATCH_MS],
 }, async (r) => {
@@ -212,26 +215,27 @@ test('S1c.3 the rig on the laptop, and nobody locks the laptop out', row({
   const rig = await S.rigHears(sw, [
     { t: 'patterns', id: ids.patterns, addr: own },
     { t: 'playmap', id: ids.playmap, addr: own },
-    { t: 'messenger', id: ids.agmessage, addr: own, helloOnly: true },
+    { t: 'messenger', id: ids.agmessage, addr: own },
   ], HELLO_MS);
   const node = sw.ready.node;
   // Patterns draws the rig it follows no better than its link's record (Show Bus 1.3 §13.16.4): `own` reads the rig's own context.
   const ownContext = async () => S.ownLight(await sw.context());
   const patterns = await S.patternsHears(apps.patterns, [{ kind: 'main', id: node, addr: own, linked: true, own: ownContext }], S.left(t, HELLO_MS));
   const playmap = await S.playmapHears(apps.playmap, [{ t: 'main', id: node, addr: own }], S.left(t, HELLO_MS));
-  const agmessage = await S.agmessageHears(apps.agmessage, [{ t: 'main', id: node, addr: own }], S.left(t, HELLO_MS));
+  const agmessage = await S.agmessageHears(apps.agmessage, [{ t: 'main', id: node, addr: own, own: ownContext }], S.left(t, HELLO_MS));
   const heardMs = S.inTime(t, HELLO_MS, 'the rig and every app hearing each other');
-  // Patterns' and PlayMap's node links speak with their own keys, as the rig's own record says.
+  // Every app's node link speaks with its own key, as the rig's own record says, and AGMessage's as its own health says it too.
   const keyed = await until(async () => {
     const rows = await sw.nodes();
     const wrong = [];
-    for (const [app, id] of [['patterns', ids.patterns], ['playmap', ids.playmap]]) {
+    for (const [app, id] of [['patterns', ids.patterns], ['playmap', ids.playmap], ['agmessage', ids.agmessage]]) {
       const x = rows.find((n) => n.id === id);
       if (!x || x.verified !== 'key' || x.keyId !== sw.keyFor(app).id) wrong.push(`${app} ${JSON.stringify(x || null)}`);
     }
     if (wrong.length) throw new Error(`not speaking with its own key: ${wrong.join('; ')}`);
     return rows.map((n) => ({ t: n.t, id: n.id, verified: n.verified, keyId: n.keyId }));
-  }, HELLO_MS, "Patterns' and PlayMap's node links speaking with their own keys");
+  }, HELLO_MS, "every app's node link speaking with its own key");
+  const agmessageKeyed = await S.agmessageKeyed(apps.agmessage, sw, ids.agmessage, own, HELLO_MS);
   // The watch: every app linked at every read, and the laptop's two addresses counted in neither table.
   const watchFrom = Date.now();
   const watch = { reads: 0, linked: 0 };
@@ -244,7 +248,7 @@ test('S1c.3 the rig on the laptop, and nobody locks the laptop out', row({
     if (counted.length) throw new Error(`${S.since(watchFrom)} ms into the watch the rig counted failures against ${counted.join(', ')}`);
     watch.reads++;
   }
-  r.facts = { rig, patterns, playmap, agmessage, heardMs, keyed, watch: { ms: S.since(watchFrom), ...watch } };
+  r.facts = { rig, patterns, playmap, agmessage, heardMs, keyed, agmessageKeyed, watch: { ms: S.since(watchFrom), ...watch } };
   await lockoutAfter(r);
 }));
 
@@ -260,7 +264,7 @@ test("S7.4 no app's address is ever counted", row({
 
 test('S7.1 no secret anywhere', row({
   id: 'S7.1',
-  title: "no secret of the register (the PIN, the apps' tokens, AGMessage's admin and context tokens) in any log, frame, STATE, context, report or capture the run kept",
+  title: "no secret of the register (the PIN, the node keys, the apps' tokens, AGMessage's admin and context tokens) in any log, frame, STATE, context, report or capture the run kept",
   apps: APPS,
   deadlineMs: null,
 }, async (r) => {

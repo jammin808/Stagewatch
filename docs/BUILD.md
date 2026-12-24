@@ -192,10 +192,10 @@ tools/test.sh help                                # every lane, and every variab
 
 | App | What runs | Built from |
 |---|---|---|
-| Stagewatch | the rig (`tools/Stagewatch.Rig`, above): the real web, Companion and OSC servers around a simulated show; on the LAN it is on the Show Bus port, serves its certificate beside plain HTTP and makes three node keys, one handed to Patterns and one to PlayMap in their own settings, one to nobody | this tree, as the build lane built it (the matrix says how many uncommitted files it included) |
+| Stagewatch | the rig (`tools/Stagewatch.Rig`, above): the real web, Companion and OSC servers around a simulated show; on the LAN it is on the Show Bus port, serves its certificate beside plain HTTP and makes four node keys, one each handed to Patterns, PlayMap and AGMessage in their own settings, one to nobody | this tree, as the build lane built it (the matrix says how many uncommitted files it included) |
 | Patterns | its bench host (`tools/Patterns.Bench`): the real desk's services booted headless, its clips synthetic, control lines on its input (a clip, the assistant's proposal, and `trust <hex>`, the desk's own TRUST press beside the fingerprint its Nodes card draws) | the Patterns repository at its pin |
 | PlayMap | its node host (`tools/PlayMap.Node`, `engine --headless`) on null backends: it plays and answers, and draws nothing | the Mapper repository at its pin |
-| AGMessage | its server (`app/server.js`), plain HTTP, on a Node its `engines` field accepts; given no key | the AGMessage repository at its pin |
+| AGMessage | its server (`app/server.js`), its own page plain HTTP, on a Node its `engines` field accepts; its link to the rig typed `https://` with the node key the rig made for it. On the LAN row S8.4 runs a second one beside it, given no key | the AGMessage repository at its pin |
 
 **The clones and the pins.**
 - `tools/interop/siblings.json` pins each sibling to one full commit, never a branch or a tag, and names what the lane
@@ -254,8 +254,8 @@ tools/test.sh help                                # every lane, and every variab
   connection's start, so it relies on the rig
   speaking first, which row S2.1d reads holding past the drop bound, and
   fix-hold-tests, tests only; on 031c9a3's fix batches, whose line wire says its greeting STATE only after a connection's proof,
-  so a level-0 link to it counts no line it could not read; it offers no LINK yet), AGMessage d0e3961
-  (0.5.0). Patterns' link proves itself to the rig and the rig to it with the node key the rig made for it, pins the
+  so a level-0 link to it counts no line it could not read; it offers no LINK yet), AGMessage 89104d8
+  (0.5.1, its tag `v0.5.1`: a link with no key says `viewing`, one whose key the rig accepted `connected`). Patterns' link proves itself to the rig and the rig to it with the node key the rig made for it, pins the
   certificate the proof was made over and keeps a floor, so no person's Trust is asked on the LAN (row S0.2 reads the bench's
   trust line finding nothing waiting). The laptop and offline topologies link at 127.0.0.1.
 
@@ -283,7 +283,8 @@ hands a secret to an app through an owner-only file in the run's secrets folder,
 that is gone with the run; AGMessage's admin token through its environment, its one door for it, and so Patterns' and
 PlayMap's tokens to the VT rows' rig, each in its playout link's own variable; and PlayMap's own token,
 Patterns' token and PlayMap's node key through an owner-only settings file in PlayMap's home (`playmap.node.json`, its door
-for them), on the disk; and, in row S2.1b, two of the rig's keys (the free key, then PlayMap's own again) through
+for them), on the disk; AGMessage's node key the same way, in its `data/settings.json`, where its server seals it as it starts;
+and, in row S2.1b, two of the rig's keys (the free key, then PlayMap's own again) through
 owner-only files in the secrets folder to a helper started in PlayMap's namespace, which pairs by proof with PlayMap's
 token (from a file there too) and says each key to PlayMap's wire at 127.0.0.1 (`LINK STAGEWATCH`), as its operator types
 it at its own machine, so no key crosses the run's LAN; the lane keeps what that wire says back, never what it sends. None
@@ -292,7 +293,10 @@ goes on a command line, and the one line an app prints a secret in by design
 The files an app keeps a secret in by design are on the disk, owner-only in the run's owner-only folder, until the app has
 stopped and the driver removes them: PlayMap's settings and its keys, Patterns' settings, recovery record and certificate,
 the rig's state and its certificate's folder (its key, and the key's password unsealed off Windows), and AGMessage's
-`data/secret.key` and `keys`. A run cut short by its 20 minutes or by Ctrl+C does not get to remove them: they stay until
+`data/secret.key`, `keys` and `data/settings.json.bak`: the copy its server keeps of the settings file before the last save, which
+holds the node key as it was typed until the settings are saved a second time. `data/settings.json` itself is left for the sweep, so
+a key its server did not seal is found there; once the sweep has read it, or will not run (a server that never started stops S7.1
+before it), the driver removes one that still holds the key and names it in the matrix (`measured.unsealedFilesRemoved`). A run cut short by its 20 minutes or by Ctrl+C does not get to remove them: they stay until
 that topology's next run removes its folder, and `publish.py` never copies them. Row S7.1 reads every file the run kept,
 once those are removed, for every secret of the register, in either case. A row's words name a secret and never say it.
 `run.sh` hands the driver its topology in `SW_INTEROP_RUN_TOPOLOGY`, which nobody sets by hand.
@@ -325,17 +329,18 @@ once those are removed, for every secret of the register, in either case. A row'
 | S1.2 | lan | PlayMap hears Patterns and AGMessage, each from its own address where its NODES says one |
 | S1.3 | lan | AGMessage hears Patterns from its own address |
 | S1.4 | lan | the rig's hello table lists Patterns, PlayMap and AGMessage, each from its own address, live and unmarked, and its context's peers are each live |
-| S1.5 | lan | every app hears the rig: kind `main`, its node id, from the rig's own address where the reader says one; Patterns draws the rig it follows no better than its link's record, amber only with that record live and amber, the key taken, and either at level 0 and `legacy` or at level 1, both ways proved and pinned, flagged `scope` alone (the verdict's scope `node`: Stagewatch's own verdict word against its kit, held until the spec decides, WHATS_NEXT), and the rig's own context, read from the rig, neither amber nor red with the headline Patterns draws |
+| S1.5 | lan | every app hears the rig: kind `main`, its node id, from the rig's own address where the reader says one; Patterns draws the rig it follows no better than its link's record, amber only with that record live and amber, the key taken, and either at level 0 and `legacy` or at level 1, both ways proved and pinned, flagged `scope` alone (the verdict's scope `node`: Stagewatch's own verdict word against its kit, held until the spec decides, WHATS_NEXT), and the rig's own context, read from the rig, neither amber nor red with the headline Patterns draws; AGMessage, whose key reads the rig's context, says that context's own light and headline: amber only by the links the rig accepted at level 0 |
 | S1.6 | lan | one id is one peer: read every 500 ms for 20 s, the rig, Patterns and PlayMap (its NODES, its STATE's peers and its context's) each list every show app they hear once; PlayMap reads the rig's Show Bus 1.3 hello as live and unmarked at the rig's one address at every read, and marks an id two senders say in turn (a control: hellos of the driver's own id, sent to PlayMap alone) |
 | S2.1 | lan | PlayMap's context reaches the rig: its link paired with the rig's certificate pinned, the rig's row for it proved by its own key, and a change of it there and back within 9.5 s |
 | S2.1b | lan | PlayMap reads the rig's verdict on its node link from both ends, its link and the rig's own record (`nodes`): its link taken off until the rig holds none for it, then given the free key, which speaks for no node, at its own machine, it is refused in the rig's own words and the rig's record says that key's link verified none in them; its link live and never paired through a 7 s watch (amber in its context, no proven link in the rig's row or record, which keeps open the one socket PlayMap was refused on: one link at every read and one accepted time, no redial while the rig keeps the refused link open; a link the rig refuses and closes has no row); given its own key again, it is paired again with the rig's certificate still pinned, the rig's record its key's alone |
 | S2.1d | lan | PlayMap's link to the rig, taken off and given its own key again at its own machine, is paired within 5 s and stays one connection past its drop bound (§14 `link.drop.ms`, 12 s from the connection's start: since PlayMap's fix-link-first-ping at cf576ffc its first ping waits for the rig's first message, and the rig speaks first; the row does not tell this pin from the one before it): read every 250 ms until 16 s after the rig accepted its socket, the rig's record (`nodes`, with the time it accepted each socket, `connectedAt`) is one link proved by PlayMap's key and accepted at one time, and PlayMap's STATE says it live and paired with the rig's certificate pinned at every read; whether the rig heard nothing of PlayMap's before its own first message is not read (no outside reader sees a TLS socket's first messages in order) |
 | S2.1c | lan | PlayMap's context names the peers it follows (§6 P2): `link:patterns` follows `@<Patterns' id>` and `link:stagewatch` follows `@<the rig's id>`, each in its link item's light, the item saying "not proved" |
 | S2.1e | lan | PlayMap's context says what the rig's timer feeds (§6 P3): with PlayMap's one output set to `timer:stagewatch`, exactly one row `@<the rig's id>/timer` feeds `output:<that output>`, in its `link:stagewatch` item's light, within 5 s, the rig's own context carrying the item `timer`; no such row before, and none again once the output shows its canvas |
+| S2.2 | lan | AGMessage's context reaches the rig: by AGMessage's own health its link is connected, its key accepted, over TLS pinned at the certificate the rig serves, with the key sealed in its settings; the rig's `nodes` line lists its id, a messenger, verified by that key, and the rig never saw the key in clear; and the rig's row for it says its own context's light and headline within 9.5 s; stopped, its settings hold the pin of that certificate at the rig's address; started again with nothing typed, it is back by the same key, from its sealed settings, over TLS pinned at the same certificate, and a context it built after its stop is held by the rig and shown in the rig's own, within 20 s |
 | S2.3 | lan | Patterns' context reaches the rig: its link over TLS with its key, the rig's row for it proved by that key, and a change of it there and back within 9.5 s |
 | S2.4 | lan | Patterns reads the rig's context: its STATE says the rig's own headline, and a change of it there and back within 9.5 s |
 | S2.6 | lan | PlayMap's, Patterns' and the rig's own contexts are each under 64 KiB as carried |
-| S2.7 | lan | a node key cannot speak for another node: each such post is refused 403 with Stagewatch's words, no forged word reaches the rig's context, and every key stays bound as it was |
+| S2.7 | lan | a node key cannot speak for another node: Patterns', PlayMap's, AGMessage's and the free key each posting for an id that is not theirs, and one posting for a messenger no app is, are each refused 403 with Stagewatch's words, no forged word reaches the rig's context, and every key stays bound as it was |
 | S4.5 | lan | PlayMap follows Patterns' clip and blackout, paired by proof |
 | S4.1 | lan | a rig's playout link to Patterns' wire, with Patterns' own token: paired by proof as Patterns within 5 s, amber for level 0 over plain TCP; its VT Patterns' clip's own time left within 1.5 s; `playout patterns pause` applied in Patterns' words, its STATE paused and the VT stopped within 5 s |
 | S4.2 | lan | a rig's playout link to PlayMap's wire, with PlayMap's own token and a 60 s colour item playing in its playlist `show`: paired by proof as PlayMap within 5 s; its VT the item's own time left within 1.5 s; `playout stage-left pause` applied, PlayMap's STATE paused; `playout stage-left go show #9` refused in PlayMap's own words; in every read of the link from its first after the rig's ready line through the settled pause and the refused GO, no `malformed` flag and a malformed count of 0 |
@@ -345,7 +350,7 @@ once those are removed, for every secret of the register, in either case. A row'
 | S4.7 | lan | S4.6's link dropped alone (`lan.py`'s drop of the rig host's one connection to Patterns' wire): proved both ways again within 5 s with the key Patterns enrolled for it (its kid, never the code), pinned as before and floored; Patterns lists it from the rig's node verified `link` at `follow`, not `told`, and the dropped connection's row ended at the socket's end, grey and never `told` (Patterns said no last word to it); the link says its scope and refuses `playout patterns play`, nothing sent; Patterns' own link to the room's rig untouched |
 | S4.9 | lan | a GO PlayMap ran and answered, its answer lost: the rig's link reaches PlayMap's wire through a relay, PlayMap's playlist `show` of three 60 s colour items on its first; the control, a pause and a play through the relay, applied; then `playout stage-left go show`, PlayMap's `OK` to it (the relay keeps it: PlayMap's own word that it took it) never forwarded and the connection ended: the receipt `accepted` with `unconfirmed` first, never `applied`, naming the request that was cut, and the link's record counting one unconfirmed (none before); PlayMap's STATE on the second item by a new accepted GO of the rig's, and its journal the line once, ok; paired again on a new connection within 5 s, the VT naming the second item with its own time left; once the link has asked `WHOAMI` there a second time (every 5 s, the longest of the periods at which it writes by itself), a later pause applied, the relay having carried one GO over every connection, the rig's journal saying it once, `unconfirmed`, never resolved since, and PlayMap's item, last GO and journal row as that GO left them; the relay's count and PlayMap's word the same again once that rig is stopped |
 | S9.1 | lan | one card per app on Patterns' Eye (EYE JSON over the paired wire): with Patterns following the room's rig by its key and S4.6's rig linked to Patterns' wire by LINK, exactly one card for each rig's node id (its own card, source `link`) and no deck drawn from the rig host's address; each drawn once as one edge to the desk whose source is `link` and whose `link` is that link's record in its light, the room's the 13.16.3 record STATE carries (level 1, `mutual`, the kid the rig's key makes), the accepted one the 13.16.5 row (`acceptor`, level 1, open — `ended` and `told` false — verified as STATE's `decks` row says); STATE's `bus.apps` holds each id once, `linkLights` counts every link edge once by its light and `apps` every card |
-| S9.2 | lan | Patterns reads the rig's 2.24 context, read beside the rig's own `/api/context`: every row with an `@` end is placed — a link item's row to `@<Patterns' id>` on the record edge of the link Patterns holds, which carries the rig's word for it (never a second edge), a row to an app the Eye draws as a claim edge between that card and the rig's (source `told`, `claim` the rig's, in the item's light) — and the rest counted, EYE's `unplaced` equal to the rig's own count of them with no edge cut (`left.edges` 0; at these pins every end has a card, so the count is compared at 0 = 0 and recorded as not exercised); the rig's level-0 `link:ws:` items (PlayMap's) and AGMessage, which posts nothing, light no app green: their cards not green, not drawn by a link of Patterns' own, and their `bus.apps` rows not green |
+| S9.2 | lan | Patterns reads the rig's 2.24 context, read beside the rig's own `/api/context`: every row with an `@` end is placed — a link item's row to `@<Patterns' id>` on the record edge of the link Patterns holds, which carries the rig's word for it (never a second edge), a row to an app the Eye draws as a claim edge between that card and the rig's (source `told`, `claim` the rig's, in the item's light) — and the rest counted, EYE's `unplaced` equal to the rig's own count of them with no edge cut (`left.edges` 0; at these pins every end has a card, so the count is compared at 0 = 0 and recorded as not exercised); the rig's level-0 `link:ws:` items (PlayMap's and AGMessage's) light no app green: their cards not green, not drawn by a link of Patterns' own, and their `bus.apps` rows not green |
 | S9.3 | lan | no app posts its context to Patterns by `CONTEXT POST` at these pins, and Patterns says so, read after every other row but S7.4 and S7.1 (the last of which stops the apps): STATE's `bus.posted` empty and `bus.postRefused` (the minute now open) 0, no `bus.apps` row marked `posted`, no `Remote`/`ContextPost` row in its journal and no refusal summary in its `patterns.log` for the whole run (an ended minute's refusals are summed there by the first read of the posted table after it, and the lane reads Patterns' STATE throughout); the absence, not a post (no app at these pins posts one, and the lane's own wire client stands in for none) |
 | S6.1 | lan | the rig killed and restarted: every link lets go, then is gone, then is live again, Patterns following the rig as the node its key is bound to (its record naming the rig's id at level 1, both ways proved, under that key's kid) |
 | S6.1b | lan | the rig's cable pulled: every link goes stale, then gone, through silence; put back, every link is live again, Patterns following the rig as its node by its key (S6.1's check), and its link record, settled, still the rig's id at level 1, both ways proved, pinned and under the floor it kept |
@@ -364,15 +369,15 @@ once those are removed, for every secret of the register, in either case. A row'
 | S7.1 | lan, laptop, offline | no secret of the register in any log, frame, STATE, context, report or capture the run kept |
 | S7.3 | lan | unknown words are refused by Patterns, PlayMap and the rig, and by the rig's desk: a line an app's verbs do not list is refused there with the words and becomes no proposal |
 | S7.4 | lan, laptop, offline | no address is ever counted: every row before it read both lockout tables with the run's addresses at 0, and neither table counts any address at all |
-| S8.1 | lan | ready for doors with everything up: the rig's verdict (`/api/preflight`) ready with Patterns' and PlayMap's heard and context rows green and AGMessage's heard row green (its context row recorded, amber until it holds a key), no app's own context lighting red (the matrix's `ownItems`, S8.0), and the operator frame's `network` and the Companion module's `network_ready` saying the same |
+| S8.1 | lan | ready for doors with everything up: the rig's verdict (`/api/preflight`) ready with Patterns', PlayMap's and AGMessage's heard and context rows green, no app's own context lighting red (the matrix's `ownItems`, S8.0), and the operator frame's `network` and the Companion module's `network_ready` saying the same |
 | S8.2 | lan | not ready, saying why (read inside S6.3): one red row, first, PlayMap's heard, naming its node key and the fix; the frame's `network` and the Companion module's `network_ready` say not ready |
 | S8.3 | lan | a stuck show is never ready: the verdict not ready and stuck with one red row within 6.5 s of the rig's stall, the Companion module's `network_ready` unknown, both ready again once the show turns over |
 | S2.9 | lan | live revocation, after Patterns restarted in its own home proves its link afresh: the rig's `revoke` of Patterns' key reaches its live link within 5 s (its record held, its refusal `key`, its proof none), the rig's record holds no link of Patterns' proved by a key and `--state` keeps no such key, and no address of the LAN is counted (a revoked key is no guess) |
-| S8.4 | lan | AGMessage, only seen (no key or link configures it), killed: its heard row amber and the doors ready at every read through the gone bound; restarted, connected again and green |
+| S8.4 | lan | a second AGMessage, given no key and so only seen (no key or link configures it), is heard by its hello alone and its own link to the rig is `viewing`; killed: its heard row amber and the doors ready at every read through the gone bound; restarted, `viewing` again and green; none of its requests, which carry no credential, counted as a guess |
 | S1c.1 | laptop | on one laptop every app hears every other from the laptop's own addresses, and every link to the rig is live at 127.0.0.1 |
 | S1c.2 | laptop | PlayMap follows Patterns at 127.0.0.1, paired by proof |
-| S1c.3 | laptop | the rig on the laptop's Show Bus hears every app from the laptop's own addresses and every app hears it; Patterns and PlayMap speak with their own node keys; for two minutes with every app linked, neither lockout table counts 127.0.0.1 or the laptop's address |
-| S1b.1 | offline | with no network, the addresses typed as 127.0.0.1 link every pair: PlayMap follows Patterns, paired by proof; every link to the rig is live, Patterns' and PlayMap's with their own node keys from 127.0.0.1 |
+| S1c.3 | laptop | the rig on the laptop's Show Bus hears every app from the laptop's own addresses and every app hears it; Patterns, PlayMap and AGMessage speak with their own node keys, AGMessage's over TLS pinned at the rig's certificate; for two minutes with every app linked, neither lockout table counts 127.0.0.1 or the laptop's address |
+| S1b.1 | offline | with no network, the addresses typed as 127.0.0.1 link every pair: PlayMap follows Patterns, paired by proof; every link to the rig is live, each app's with its own node key from 127.0.0.1, AGMessage's over TLS pinned at the rig's certificate |
 
 The suite's `InteropDocTests` hold this table to the drivers, so a row a driver adds or drops fails the suite until the
 table says so: a driver's rows are its top-level `test(…, row({ id: '…', … }))` calls, one per id, and a driver that skips,
@@ -413,8 +418,9 @@ not run". `docs/WHATS_NEXT.md` has the job's details and the maintainer's action
   marking an id two senders say;
 - link with real keys, tokens and proofs: PlayMap paired with Patterns by proof, Patterns' link to the rig over TLS with its
   key, PlayMap's with the rig's certificate pinned, paired by the rig's verdict for its own key and never by a live link
-  alone (a key that speaks for no node refused in the rig's words);
-- carry PlayMap's and Patterns' contexts to the rig and the rig's to Patterns, within Show Bus §14's bounds, and refuse
+  alone (a key that speaks for no node refused in the rig's words), and AGMessage's over TLS pinned at the rig's certificate,
+  its key accepted and never seen in clear;
+- carry PlayMap's, Patterns' and AGMessage's contexts to the rig and the rig's to Patterns, within Show Bus §14's bounds, and refuse
   unknown words and a key speaking for another node;
 - let every link to the rig go when the rig is killed or its cable pulled, and come back; PlayMap and Patterns show no time
   while the rig's show thread is stuck, and the rig's time again after;
@@ -451,18 +457,22 @@ not run". `docs/WHATS_NEXT.md` has the job's details and the maintainer's action
   module's own rule (a frame's `network`; a STUCK pong or a frame marked stuck throws the frame away, no frame is kept while
   stuck, and the first pong without STUCK asks for the newest, so yes or no after a stall is read from a frame sent after it). S6.3's doors are configured by PlayMap's node key, not by a playout link to it: the VT rows run a
   rig of their own, so the room's rig runs no playout link.
-- **AGMessage's own context.** AGMessage holds no node key in the lane, so it posts no context: its heard row is held
-  green and its context row stays amber, and 'ready for doors' is held on Patterns' and PlayMap's contexts alone until
-  SW-INT-AG keys it. A forged post for its id (S2.7) lights its key row red for 30 s, so the doors rows read before
-  S2.7 or wait for the room to be ready again (docs/WHATS_NEXT.md names it).
+- **AGMessage's words with the desk.** Its context reaches the rig (S2.2) and the doors hold it (S8.1); AGMessage reading the
+  rig's context as its own row (S2.5), its proposals and sends, and an approved line it refuses are in no row yet. Its link
+  runs no LINK, so it stands at level 0, amber on the rig, and the certificate's pin is taken on first use: no one compares it.
+- **A key refused for an app that has none.** Any node key posting for a heard app that holds no key lights that app's key row
+  red for 30 s, and the doors close with it. The suite holds the red row; every app S2.7 forges for on the lane has a key of its own,
+  beside which the refusal is amber, so no row here reads it. Whether it should be red is open (`docs/WHATS_NEXT.md`).
 - **Pictures, media and timing.** Patterns' clips are synthetic and PlayMap draws nothing: no decoder, renderer or output
   runs, and the deadlines are the contract's bounds with slack, not a show machine's latency.
 - **Browsers and AI.** No browser runs on the lane yet (windows, pages and grants come with the rows that need one, and
   Xvfb, Mesa and Playwright with them), and no model runs: nothing of the assistant or the copilot is in a row.
 - **Certificates over time.** A certificate replaced, or a tablet that trusts one, is in no row.
 - **Each app's own promises.** That neither Patterns nor PlayMap sends its key in clear off its own machine is held by its
-  own tests (Patterns' Round 89.5, PlayMap's PM-2), not read by the lane.
-- **The rows that wait.** AGMessage's keyed rows, the rows that need a sibling's later work, the offline laptop, and the
+  own tests (Patterns' Round 89.5, PlayMap's PM-2), not read by the lane. AGMessage's is read, as the rig marks a key it saw in
+  clear (S2.2), for a link typed `https://`: typed `http://` with a key, it dials plain until the rig's hello says TLS. The rig
+  marks only a key from another machine, so this is read on the LAN; on one host (S1c.3, S1b.1) no row says it.
+- **The rows that wait.** The rest of AGMessage's rows, the rows that need a sibling's later work, the offline laptop, and the
   design's desk, windows and doors rows are not in the lane until they pass, nor is a playout cue against the real apps; `docs/WHATS_NEXT.md` names each with what
   it waits on.
 
