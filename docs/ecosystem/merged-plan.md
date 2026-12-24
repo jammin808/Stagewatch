@@ -117,7 +117,7 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 | E18 | PlayMap, then Patterns | Output timing by hand: a picture delay per output, set by eye against a moving pattern | nothing to build; two real displays to prove | S |
 
 **Landed (to 2026-12-24):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
-each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103) and PlayMap
+each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103) and `08e75b3` (Round 104), and PlayMap
 `7dd2a053` (E6) and `0b6ff033` (E4). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
@@ -129,8 +129,11 @@ real capture card, a camera, a projector and the pattern drawn by Direct3D 12 ar
 `976a4cc8` to `4a069b1c`; the owner said yes to it, with PresentMon in it, on 2026-12-24) is on `main`, its CI green there (run 523): the kit's 95 checks
 hold in Windows PowerShell 5.1 and in PowerShell 7, and the built folder ran whole on a machine with no graphics card, every line NOT RUN with its
 reason. No figure from a graphics card exists yet: PresentMon recorded nothing on that machine, so its columns wait for the show laptop's first run,
-which is the owner's (O7). K4, the made load, is not built. E7 is being built (Patterns' Round 104), and so is the part of E15 that needs nothing from
-E8, an image sequence as a source for PlayMap's optimise worker.
+which is the owner's (O7). K4, the made load, is not built. E7 is Patterns' Round 104 (`40e9a2f` to
+`463f8e0`), on `main` with its CI green there (run 357): one library draws a lower third as a function of its design and the instant, and the command-line
+tool, the desk's EXPORT FILES panel and its two right-click entries all use it. Not run: an export beside a running show (Patterns `docs/QUALIFICATION.md` §32).
+Being built: E14 (Patterns' Round 105) and the part of E15 that needs nothing from E8, an image sequence as a source for PlayMap's optimise worker. E8's
+brief is written and waits for E14.
 
 ### E0. Branches onto `main`
 Merge, never rebase or squash: other papers cite these commits. Per repository: merge, the tree's whole validate, push, CI green.
@@ -188,6 +191,9 @@ a frame code is read across one picture: only the Gray code and the idea of a bi
 3. **The proof.** Frames out of order equal frames in order; the exported frame equals the air's frame for the same design and instant; edges over black, white
    and a colour show no fringe; 400 files for the paper's fixture. Annex C shows the first on ten presets.
 4. **The proof for O6:** one design as an OGraf graphic, stepped with `goToTime()` in a pinned browser engine, compared with the tool's frames.
+   **Met for one design**, Clean, in headless Chrome 159 at 1920 × 1080 and 50 fps: any order of steps gives the same picture, pixels outside the text differ
+   by at most 1 level, and the text's ink boxes agree within 1 px. The pictures are not equal: letter edges differ by up to 234 levels at single pixels,
+   because the two smooth edges differently. So E8 promises no equal pixels, and no design that has not been measured.
 
 ### E8. The delivery package, OGraf out and in
 - **The package** is one folder per release that is never edited: the media, a contact sheet, and a manifest with hashes, size, rational frame rate, frame count,
@@ -200,6 +206,10 @@ a frame code is read across one picture: only the Gray code and the idea of a bi
 - **OGraf out:** a design becomes an OGraf package (EBU, version 1, MIT) other systems can play. The native designer stays the editor and the air's
   renderer. Live OGraf inside Patterns is not promised: on the field machine web pages run at 20 fps (Patterns OPEN L10).
 - **OGraf in:** a template is somebody's code. It renders offline with no network, a time limit and a folder of its own, into the same package.
+- **What the brief changed (2026-12-24):** OGraf out is narrowed to the presets that are measured, six at most (particles, fractals, clips and live time are refused
+  by name). OGraf in is put off: nothing proved today fences a stranger's code on Windows, no browser ships with Patterns, and no template is in hand. It comes
+  back with a real template, a written trial of the fences on Windows 11, and a machine that is not running the show. PlayMap's sequence import takes finished
+  pictures from other tools meanwhile. Whether a player for OGraf out is in sight is asked of the owner; the package stands without it.
 
 ### E9. MVR stage import
 MVR carries `VideoScreen` and `Projector` nodes with their transforms and geometry, so a drawing package's stage can arrive with units and
