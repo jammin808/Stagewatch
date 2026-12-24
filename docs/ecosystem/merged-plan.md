@@ -209,7 +209,9 @@ a frame code is read across one picture: only the Gray code and the idea of a bi
 - **What the brief changed (2026-12-24):** OGraf out is narrowed to the presets that are measured, six at most (particles, fractals, clips and live time are refused
   by name). OGraf in is put off: nothing proved today fences a stranger's code on Windows, no browser ships with Patterns, and no template is in hand. It comes
   back with a real template, a written trial of the fences on Windows 11, and a machine that is not running the show. PlayMap's sequence import takes finished
-  pictures from other tools meanwhile. Whether a player for OGraf out is in sight is asked of the owner; the package stands without it.
+  pictures from other tools meanwhile. **OGraf out is put off too:** asked whether there is a
+  system to play it on, the owner said no (2026-12-24). The brief keeps its design; it comes back when a player is named. E8 is the package alone, and E15's
+  intake follows it.
 
 ### E9. MVR stage import
 MVR carries `VideoScreen` and `Projector` nodes with their transforms and geometry, so a drawing package's stage can arrive with units and

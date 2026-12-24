@@ -328,6 +328,9 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   both onto `main` when green: "Yes". Asked the same of the image-sequence work (E15's part that needs nothing from E8), its edits to the desk, the media
   commands, the shared tests and papers included, once it is reviewed: "Yes".
 
+- On OGraf (2026-12-24): asked "Do you have a system you want to play OGraf graphics on?", with the advice to leave OGraf out for now if not and go straight
+  to PlayMap taking in the packages: "No". Read as: O6 stands as a yes to the format, but nothing is built for it until a player is named.
+
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
 user.email). The AUTHOR follows the repo: Stagewatch --author="jammin808 <b.rohleder@gmail.com>"; Patterns
