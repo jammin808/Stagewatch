@@ -116,14 +116,17 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 | E17 | Patterns, then PlayMap | IMAG: a camera to the room's screen, measured and then shortened | a capture card and a camera (O7) | S to measure |
 | E18 | PlayMap, then Patterns | Output timing by hand: a picture delay per output, set by eye against a moving pattern | nothing to build; two real displays to prove | S |
 
-**Landed (to 2026-12-23):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
-each with its CI green; since then Stagewatch `68f8a87` (E5.1 to E5.3) and Patterns `3821d9b` (Round 103). E1 (PlayMap `67a07d01`), E2
-(`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
+**Landed (to 2026-12-24):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
+each with its CI green; since then Stagewatch `68f8a87` (E5.1 to E5.3), Patterns `3821d9b` (Round 103) and PlayMap
+`7dd2a053` (E6). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; run here at the pins and at the siblings'
 heads, no online run read yet (`docs/WHATS_NEXT.md`). E13 is Patterns' Round 103, its
-branch's CI green (run 354); the names on a real output and a native reader's eye are still to come. E6 is being built. E4 waits for the
-owner.
+branch's CI green (run 354); the names on a real output and a native reader's eye are still to come. E6 (PlayMap
+`7d9d17fe` to `173afb64`) is on `main`, its CI green there (run 520): the generator `pattern.framecode`, the reader and its report in Core, and the
+command-line tool `PlayMap.FrameRead`; the paper is PlayMap's `docs/FRAMECODE.md`. It has read software-made pictures and encoded clips only: a
+real capture card, a camera, a projector and the pattern drawn by Direct3D 12 are not run. E4 and E7 are being built; the owner said yes to E4,
+with PresentMon in it, on 2026-12-24.
 
 ### E0. Branches onto `main`
 Merge, never rebase or squash: other papers cite these commits. Per repository: merge, the tree's whole validate, push, CI green.
@@ -165,7 +168,8 @@ scrubbing by allow-list, since a journal can hold names and messages.
 ### E6. Frames that identify themselves
 A test generator draws a strip on every output: frame number, output and node, Gray-coded, with check bits and each bit beside its
 inverse so exposure needs no guess. A reader takes a capture-card file or a camera's pictures and says which frame each output showed,
-and what was missed, repeated or out of step. PlayMap's scanner already decodes Gray code from a camera, so read that code first.
+and what was missed, repeated or out of step. PlayMap's scanner decodes Gray code from a camera, but one pixel over many pictures in time, while
+a frame code is read across one picture: only the Gray code and the idea of a bit beside its inverse carry over.
 **Proof:** the reader on rendered pictures with blur, noise and tearing; a wrong read refused by the check bits, never guessed.
 **Limits:** a camera shows which frame, not sub-frame timing (exposure, rolling shutter); that stays a photodiode's (L1, L12).
 
@@ -322,7 +326,7 @@ desk is closed and reopened with the picture unbroken by the strip's own count. 
 ## 8. What this plan does not know
 
 No figure here comes from a GPU, a display or an operator. Annex C ran on Linux with software drawing, not on Windows. Sizes are judgements. The branches' merge results are not built. OGraf in the
-browser engine Patterns uses, and the reuse of the scanner's decoder for E6, are read as likely and not tried.
+browser engine Patterns uses is read as likely and not tried. The scanner's decoder was read for E6 and is not reused (§4, E6).
 
 ## 9. Sources (read 2026-12-22)
 
