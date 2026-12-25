@@ -342,6 +342,14 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   measuring, the map-projection names, two test files) and a limit of 10,000,000 triangles, once the last check is clean, and to merge it onto `main` when
   green: "Push it when checked". The check was not clean: it found six faults on ordinary models, so the mend waits for theirs.
 
+- On the next four designs and the faults their checks found (2026-12-25): asked whether to build the fixes to today's PlayMap (PANIC held behind a slow
+  line, a running list that keeps its old next title, a backup that counts image sequences missing, projectors that play on while another is scanned, and the
+  smaller ones) and the four designs (the moved-camera check in every scan; taking Patterns' packages in; the backup show; stage stills), with the choices put
+  to the owner, their edits to shared files included, to push each once it is reviewed, and to merge it onto `main` when the online checks are green:
+  "Build and push all". The choices: projectors that wait go black during a scan, and a scan whose camera moved ends marked doubtful; a package's titles show by
+  number and none is taken in while the show is armed; the backup show is built to its first part (any output out to a file), shown to the owner, then gone on
+  with; PlayMap draws the stage stills itself, without Blender. A file that neither a fix nor a design names is asked about first.
+
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
 user.email). The AUTHOR follows the repo: Stagewatch --author="jammin808 <b.rohleder@gmail.com>"; Patterns
