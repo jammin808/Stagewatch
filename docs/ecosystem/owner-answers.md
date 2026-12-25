@@ -340,7 +340,8 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
 
 - On the import mend's last files (2026-12-25): asked whether to push it with seven further files (the OBJ and point readers, the thinning and its
   measuring, the map-projection names, two test files) and a limit of 10,000,000 triangles, once the last check is clean, and to merge it onto `main` when
-  green: "Push it when checked". The check was not clean: it found six faults on ordinary models, so the mend waits for theirs.
+  green: "Push it when checked". The check was not clean: it found six faults on ordinary models. They were mended and checked again, clean, and it was
+  pushed on 2026-12-25.
 
 - On the next four designs and the faults their checks found (2026-12-25): asked whether to build the fixes to today's PlayMap (PANIC held behind a slow
   line, a running list that keeps its old next title, a backup that counts image sequences missing, projectors that play on while another is scanned, and the
@@ -349,6 +350,10 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   "Build and push all". The choices: projectors that wait go black during a scan, and a scan whose camera moved ends marked doubtful; a package's titles show by
   number and none is taken in while the show is armed; the backup show is built to its first part (any output out to a file), shown to the owner, then gone on
   with; PlayMap draws the stage stills itself, without Blender. A file that neither a fix nor a design names is asked about first.
+
+- On the files the PANIC and playlist fixes needed beyond those named (2026-12-25): asked whether to include the control surface code, the Companion
+  module's BLACKOUT and FREEZE keys, and PlayMap's status report and sync between machines in that push, once its check is clean, and to merge it onto
+  `main` when green: "Yes, include the extra files".
 
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
