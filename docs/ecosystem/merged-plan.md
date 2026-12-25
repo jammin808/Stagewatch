@@ -116,9 +116,9 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 | E17 | Patterns, then PlayMap | IMAG: a camera to the room's screen, measured and then shortened | a capture card and a camera (O7) | S to measure |
 | E18 | PlayMap, then Patterns | Output timing by hand: a picture delay per output, set by eye against a moving pattern | nothing to build; two real displays to prove | S |
 
-**Landed (to 2026-12-24):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
+**Landed (to 2026-12-25):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
 each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103) and `08e75b3` (Round 104), and PlayMap
-`7dd2a053` (E6) and `0b6ff033` (E4). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
+`7dd2a053` (E6), `0b6ff033` (E4) and `f1c48240` (E15's first part). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
 green there (run 16) and the lane green at the siblings' heads the same day (heads run 2, started by hand). E13 is Patterns' Round 103, its
@@ -132,8 +132,13 @@ reason. No figure from a graphics card exists yet: PresentMon recorded nothing o
 which is the owner's (O7). K4, the made load, is not built. E7 is Patterns' Round 104 (`40e9a2f` to
 `463f8e0`), on `main` with its CI green there (run 357): one library draws a lower third as a function of its design and the instant, and the command-line
 tool, the desk's EXPORT FILES panel and its two right-click entries all use it. Not run: an export beside a running show (Patterns `docs/QUALIFICATION.md` §32).
-Being built: E14 (Patterns' Round 105) and the part of E15 that needs nothing from E8, an image sequence as a source for PlayMap's optimise worker. E8's
-brief is written and waits for E14.
+The part of E15 that needs nothing from E8 (PlayMap `2a0b274f` to `51c782f6`) is on `main`, its CI green there (run 51827847812): a folder of
+pictures is one item with its exact rate, given by a person or read from Patterns' `patterns-export.json`, gaps and mixed sets are refused with the reason, and
+the optimise worker makes one HAP file of it with its alpha kept. Pictures in linear light (HDR) stay pictures. Not run: a real graphics card's encode and filter,
+and dropped frames while a show plays.
+Being built: E14 (Patterns' Round 105). In PlayMap: E11, E9's import mend, and the faults the checks of the next four designs found (PANIC behind a slow line, a
+running list's next title, and the smaller ones). The designs themselves (the moved-camera check in every scan, E15's packages, E10, E12) were said yes to on
+2026-12-25 (`owner-answers.md`). E12's stills are drawn by PlayMap itself, not by Blender. E8's brief is written and waits for E14.
 
 ### E0. Branches onto `main`
 Merge, never rebase or squash: other papers cite these commits. Per repository: merge, the tree's whole validate, push, CI green.
@@ -260,7 +265,7 @@ and runs out of the bar. Nothing found warns of either.
 ### E15. Packages taken in, staged, swapped and rolled back
 - **Patterns and PlayMap** each take a package folder: verify, copy into their own media, list it as staged. Nothing goes on air by arriving, and an item on air is
   never replaced under it: a new release is a new item, and the operator picks when to swap. Rolling back is picking the release before.
-- **PlayMap's optimise worker takes an image sequence as a source** (already on its later list in `docs/OPTIMISE.md`) and makes its own HAP Alpha file. Patterns therefore needs no video
+- **Done:** **PlayMap's optimise worker takes an image sequence as a source** and makes its own HAP Alpha file. Patterns therefore needs no video
   encoder: it ships none, and PlayMap has its own.
 - **An optional watched folder** only stages. A half-copied package waits until its manifest and hashes are whole.
 - **Proof:** the paper's P1 and P2: a package made on one machine opens on another with no relinking; the alpha edge is right over three colours in both apps; a
