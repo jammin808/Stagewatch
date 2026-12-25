@@ -338,6 +338,10 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   survey import's failed words and two test files), and a mend of the desk's right-click entries, which do not show for objects made on a node
   (`DeskModule.cs`), each once reviewed, and to merge them onto `main` when green: "Yes".
 
+- On the import mend's last files (2026-12-25): asked whether to push it with seven further files (the OBJ and point readers, the thinning and its
+  measuring, the map-projection names, two test files) and a limit of 10,000,000 triangles, once the last check is clean, and to merge it onto `main` when
+  green: "Push it when checked". The check was not clean: it found six faults on ordinary models, so the mend waits for theirs.
+
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
 user.email). The AUTHOR follows the repo: Stagewatch --author="jammin808 <b.rohleder@gmail.com>"; Patterns
