@@ -116,9 +116,9 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 | E17 | Patterns, then PlayMap | IMAG: a camera to the room's screen, measured and then shortened | a capture card and a camera (O7) | S to measure |
 | E18 | PlayMap, then Patterns | Output timing by hand: a picture delay per output, set by eye against a moving pattern | nothing to build; two real displays to prove | S |
 
-**Landed (to 2026-12-25):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
+**Landed (to 2026-12-26):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
 each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103) and `08e75b3` (Round 104), and PlayMap
-`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part) and `60cdf66a` (E9's import mend). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
+`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend) and `24349656` (the faults of PlayMap as it was). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
 green there (run 16) and the lane green at the siblings' heads the same day (heads run 2, started by hand). E13 is Patterns' Round 103, its
@@ -138,9 +138,13 @@ the optimise worker makes one HAP file of it with its alpha kept. Pictures in li
 and dropped frames while a show plays.
 E9's first piece, the import mend (PlayMap `90af4e45` to `1734786f`), is on `main`, its CI green there (run 51845754573): a glTF model reads files from its own
 folder only, an import stops at 10,000,000 triangles (a laser scan is thinned to fit), and broken coordinates are refused with the reason. A mesh added by
-typing its path does not pass these rules yet. The reading of stage drawings (MVR) is not started.
-Being built: E14 (Patterns' Round 105, on its working branch, its mends being checked). In PlayMap: E11, and the faults the checks of the next four designs found (PANIC behind a slow line, a
-running list's next title, and the smaller ones). The designs themselves (the moved-camera check in every scan, E15's packages, E10, E12) were said yes to on
+typing its path does not pass these rules yet.
+The first of the faults the four designs' checks found in PlayMap (`54338293` to `ce36fae3`) are mended on `main`, its CI green there (run 51933239168): right-click
+entries follow what an object is and not how its id is spelled, and an armed show holds it by the same rule; a sequence whose folder changed is not read whole again
+while anything on an output moves; a picture or a mesh that cannot be read is said by name; the optimiser holds back for whatever moves. No show laptop has run it.
+Being built: E14 (Patterns' Round 105, on its working branch; its checks went on finding ways an import moves a cue or a deck key to another person). In PlayMap:
+E11 (a scan says what it cannot know), E9's stage drawings (MVR), a running list's next title, and PANIC ahead of a slow line, which is being built again on one plain
+rule that errs to dark, after three checks found faults in the first way. The designs themselves (the moved-camera check in every scan, E15's packages, E10, E12) were said yes to on
 2026-12-25 (`owner-answers.md`). E12's stills are drawn by PlayMap itself, not by Blender. E8's brief is written and waits for E14.
 
 ### E0. Branches onto `main`
