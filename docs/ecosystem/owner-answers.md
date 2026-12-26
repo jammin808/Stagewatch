@@ -355,6 +355,9 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   module's BLACKOUT and FREEZE keys, and PlayMap's status report and sync between machines in that push, once its check is clean, and to merge it onto
   `main` when green: "Yes, include the extra files".
 
+- On the files the right-click and smaller fixes needed beyond those named (2026-12-26): asked whether to include PlayMap's armed show rules, project save
+  and open, effects, and preflight and status files in that push, once its check is clean, and to merge it onto `main` when green: "Yes".
+
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
 user.email). The AUTHOR follows the repo: Stagewatch --author="jammin808 <b.rohleder@gmail.com>"; Patterns
