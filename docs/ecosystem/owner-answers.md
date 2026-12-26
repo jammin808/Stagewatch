@@ -358,6 +358,11 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
 - On the files the right-click and smaller fixes needed beyond those named (2026-12-26): asked whether to include PlayMap's armed show rules, project save
   and open, effects, and preflight and status files in that push, once its check is clean, and to merge it onto `main` when green: "Yes".
 
+- On what the stage drawing work needed beyond its named files (2026-12-26): asked whether to include four changes in that push (the command counts in two test
+  files; the survey import code, so that closing PlayMap stops a drawing being read; the code behind typed edits, so that a 3D model added by typing its path
+  follows an import's safety rules; the saved project, which remembers where each drawing's zero stands), once a last check is clean, and to merge it onto
+  `main` when green: "Continue with your recommendations", all four having been recommended.
+
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
 user.email). The AUTHOR follows the repo: Stagewatch --author="jammin808 <b.rohleder@gmail.com>"; Patterns
