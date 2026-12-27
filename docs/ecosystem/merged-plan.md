@@ -118,7 +118,7 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 
 **Landed (to 2026-12-27):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
 each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103), `08e75b3` (Round 104) and `6a59cbd` (Round 105), and PlayMap
-`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list) and `603ed207` (E11). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
+`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11) and `dc6c73be` (E9's stage drawings). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
 green there (run 16) and the lane green at the siblings' heads the same day (heads run 2, started by hand). E13 is Patterns' Round 103, its
@@ -152,9 +152,14 @@ of many views finds the projectors' zooms 2 to 5 % off, and in a project an earl
 E14 is Patterns' Round 105 (its commits "Round 105.1" to "105.20", up to `3f9debd`), on `main` with its CI green there (run 362): a design holds a layout for each screen
 shape and none is stretched, an export makes again only what changed, and a cue, a pad or a deck key goes with its person and not with a place in the list; a line that
 cannot tell which person it means is refused with the reason. Not run: a real portrait or square screen.
-Being built: E8's first half (Patterns' Round 106, which opens with one more mend for two people who share a name). In PlayMap:
-E9's stage drawings (MVR), five small mends the owner said yes to on 2026-12-27, and PANIC ahead of a slow line, which is being built again on one plain
-rule that errs to dark, after three checks found faults in the first way. The designs themselves (the moved-camera check in every scan, E15's packages, E10, E12) were said yes to on
+E9's stage drawings (PlayMap, up to `f50b2528`) are on `main` as `dc6c73be`, its CI green there (run 52133112475): an MVR file is read as a proposal, set beside
+the stage, and only what a person accepts is put on it; the project remembers where the drawing stands, so a later version lines up, and says what is gone from it.
+Seven small mends the owner said yes to on 2026-12-27 went with it. Two drawings of one template can still be taken for one when their files share a name or what
+they are known by is a piece of the template. No real `.mvr` with a video screen has been read and the Windows file picker is not tried. The online machines moved to
+.NET 10.0.16, which reads a damaged entry of a zip another way than 10.0.15; PlayMap's reader no longer hangs on which.
+Being built: E8's first half (Patterns' Round 106: built, fourteen findings mended, those mends being read again). In PlayMap: PANIC ahead of a slow line, on one
+plain rule that errs to dark (the owner's yes to all its files, 2026-12-27; one fault of LED fixtures under a freeze being mended), and the moved-camera check in every
+scan. The designs themselves (that check, E15's packages, E10, E12) were said yes to on
 2026-12-25 (`owner-answers.md`). E12's stills are drawn by PlayMap itself, not by Blender. OGraf waits for a system to play it on.
 
 ### E0. Branches onto `main`

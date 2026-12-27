@@ -367,6 +367,12 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   draft takes the drawing's kept zero with it (`ProjectDiff.cs`), a scan reads a show's model by the import's rules (`ScanOutcome.cs`), a project with one damaged
   character is refused with the reason (`ProjectJson.cs`), PlayMap closes while a command still runs (`ControlLane.cs`), and one comment
   (`GeometryReadOptions.cs`): "Continue with your recommendations", all five having been recommended.
+- On two more of the same mend (2026-12-27): asked whether an effect's import (`FxSources.cs`) and the desk's demo project (`ProjectEdits.cs`) may
+  refuse damaged text with the reason too, pushed with the five and merged onto `main` when green: "Include both fixes".
+- On PANIC ahead of a slow line (2026-12-27): asked whether its files beyond the approved list may be included (PlayMap's drawing files: `RenderEngine.cs`,
+  `FramePasses.cs`, `Contracts.cs`, `SendStage.cs`, `PackedSend.cs`, `LedPass.cs`, `RenderHost.cs`, `RenderHost.Show.cs`; its status files:
+  `EngineCore.Modules.cs`, `EngineCore.ShowMode.cs`, `ShowStrip.cs`; and `docs/wire/show.md`, with their tests and samples), the whole pushed to PlayMap's
+  working branch once it passes review, and merged onto `main` when the online checks are green: "Include drawing files".
 
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
