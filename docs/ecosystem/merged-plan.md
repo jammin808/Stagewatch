@@ -116,9 +116,9 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 | E17 | Patterns, then PlayMap | IMAG: a camera to the room's screen, measured and then shortened | a capture card and a camera (O7) | S to measure |
 | E18 | PlayMap, then Patterns | Output timing by hand: a picture delay per output, set by eye against a moving pattern | nothing to build; two real displays to prove | S |
 
-**Landed (to 2026-12-26):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
+**Landed (to 2026-12-27):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
 each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103), `08e75b3` (Round 104) and `6a59cbd` (Round 105), and PlayMap
-`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was) and `674b8dce` (a running list). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
+`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list) and `603ed207` (E11). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
 green there (run 16) and the lane green at the siblings' heads the same day (heads run 2, started by hand). E13 is Patterns' Round 103, its
@@ -145,11 +145,15 @@ while anything on an output moves; a picture or a mesh that cannot be read is sa
 The rest of a running list's faults (`fa13d098` to `f07ab613`) are mended on `main` as `674b8dce`, its CI green there (run 52021246499): a list that plays follows an
 edit of it and keeps the title it shows; pictures that change are read once they have settled and nothing moves, and a copy in another folder is read before it is
 called ready; the deck's BLACKOUT and FREEZE keys say ON or OFF and never TOGGLE. No show laptop has run it.
+E11 (PlayMap `eb8ddd4b` to `8c335b4d`) is on `main` as `603ed207`, its CI green there (run 52047761749): a scan is judged by a truth PlayMap did not make, says what it
+cannot know, and leaves out a camera's place that failed by name. Measured on made scenes only, no camera and no projector: of 1,000 answers on walls that are not flat
+40 were wrong with nothing said, the worst 1.32 and 2.70 pixels; the first SCAN APPLY after a restart holds the control lane 1.7 to 4.2 s, as before. Still open: a scan
+of many views finds the projectors' zooms 2 to 5 % off, and in a project an earlier build saved, a projector beside a failed one can still read as solved.
 E14 is Patterns' Round 105 (its commits "Round 105.1" to "105.20", up to `3f9debd`), on `main` with its CI green there (run 362): a design holds a layout for each screen
 shape and none is stretched, an export makes again only what changed, and a cue, a pad or a deck key goes with its person and not with a place in the list; a line that
 cannot tell which person it means is refused with the reason. Not run: a real portrait or square screen.
 Being built: E8's first half (Patterns' Round 106, which opens with one more mend for two people who share a name). In PlayMap:
-E11 (a scan says what it cannot know), E9's stage drawings (MVR), and PANIC ahead of a slow line, which is being built again on one plain
+E9's stage drawings (MVR), five small mends the owner said yes to on 2026-12-27, and PANIC ahead of a slow line, which is being built again on one plain
 rule that errs to dark, after three checks found faults in the first way. The designs themselves (the moved-camera check in every scan, E15's packages, E10, E12) were said yes to on
 2026-12-25 (`owner-answers.md`). E12's stills are drawn by PlayMap itself, not by Blender. OGraf waits for a system to play it on.
 
