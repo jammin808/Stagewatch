@@ -363,6 +363,11 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   follows an import's safety rules; the saved project, which remembers where each drawing's zero stands), once a last check is clean, and to merge it onto
   `main` when green: "Continue with your recommendations", all four having been recommended.
 
+- On five small mends found beside that work (2026-12-27): asked whether to build, push and merge them once reviewed and green: a zero moved in a blind
+  draft takes the drawing's kept zero with it (`ProjectDiff.cs`), a scan reads a show's model by the import's rules (`ScanOutcome.cs`), a project with one damaged
+  character is refused with the reason (`ProjectJson.cs`), PlayMap closes while a command still runs (`ControlLane.cs`), and one comment
+  (`GeometryReadOptions.cs`): "Continue with your recommendations", all five having been recommended.
+
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
 user.email). The AUTHOR follows the repo: Stagewatch --author="jammin808 <b.rohleder@gmail.com>"; Patterns
