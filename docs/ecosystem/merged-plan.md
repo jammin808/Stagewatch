@@ -34,7 +34,7 @@ the build or tests of the result.
 | I1 prove the existing connection | Mostly built | The interop lane (`tests/interop`, `docs/BUILD.md`) runs the four apps on one LAN and one laptop. A lost answer to a GO is row S4.9 (E5.2) and PlayMap's timer row S2.1e (E5.3); AGMessage runs at 0.5.1 with a node key of its own, row S2.2 (E5.4). Left: AGMessage's rows with the desk, in WHATS_NEXT |
 | I2 interchange records | Mostly built | Event trace: receipts, request ids and `unconfirmed` (Show Bus §3, §13). Stage view: MVR in, not a private format (E9). Media descriptor: E8's manifest. Preview lease: round 3's texture work |
 | Asset Studio A1, A3 | Reshaped | Patterns already has the keyframed lower-third designer, branding and the CSV or Excel people sheet. What is missing is export (E7, E8). No separate application until a user needs one without Patterns (§2.1, O8) |
-| Asset Studio A2, 3D stills | Later, smaller | E12, with Blender run as a separate program |
+| Asset Studio A2, 3D stills | Later, smaller | E12, drawn by PlayMap itself |
 | R1 backend comparison | Declined | Decided: Direct3D 12 through TerraFX behind the RHI, OpenGL the reference (round 3 D1 to D3). The backend itself is not built yet; round 3 builds it |
 | R2 protect the live frame | Taken as checks | Bounded latest-wins previews, no readback in the present path, counted copies: round 3 already says so |
 | R3 realistic viewer | Declined | No operator need shown. Eyelines and occlusion stay a technical view, if asked for |
@@ -107,7 +107,7 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 | E9 | PlayMap | MVR stage import | none | M |
 | E10 | PlayMap | The baked backup show | E6, `EXPORT OUTPUT` | L |
 | E11 | PlayMap | Independent calibration truth | none | M |
-| E12 | tools | Stage stills from Blender | E9 | S |
+| E12 | PlayMap | Stage stills | E9 | S |
 | E13 | Patterns | Every name draws, or the desk says so | none | M |
 | E14 | Patterns | A layout per screen shape; only what changed is rendered | E7 | M |
 | E15 | Patterns, PlayMap | Packages taken in, staged, swapped and rolled back | E8 | M |
@@ -118,7 +118,7 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 
 **Landed (to 2026-12-28):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
 each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103), `08e75b3` (Round 104), `6a59cbd` (Round 105) and `2ad3084` (Round 106, E8's first half), and PlayMap
-`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test), `5c50774c` (PANIC ahead of a slow line) and `44436961` (a scan's moved-camera check). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
+`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test), `5c50774c` (PANIC ahead of a slow line), `44436961` (a scan's moved-camera check) and `eef6710e` (E12, pictures of the stage). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
 green there (run 16) and the lane green at the siblings' heads the same day (heads run 2, started by hand). E13 is Patterns' Round 103, its
@@ -167,6 +167,10 @@ The moved-camera check (PlayMap up to `bb868997`, run 543 green; on `main` as `4
 marked doubtful, and one that cannot tell says "not checked" and why. The projectors that wait go black during a scan. Tried on simulated pictures only; its limits are in
 PlayMap's `docs/ROADMAP.md`. Run 544's Windows job failed once, on a test of one node hearing another's health that the check does not touch, and was green when run again:
 the cause is being looked for. The three tests of the phone's camera page in a real browser are skipped online, where no browser is installed; they were run by hand on `bb868997` and pass.
+E12 (PlayMap up to `7e92ee13`, run 545 green; on `main` as `eef6710e`, run 546 green) writes pictures of the stage as PNG files beside the show: from the front, from the
+side and from the audience, with the show's content for a client or without it for the crew. PlayMap draws them itself; Blender is not used. They show where things are
+and what is on them, not brightness, blend or shadows, and none are made while armed. MAP's own view was the same to the byte before and after. Not run: a set made on a
+real graphics card while an output plays, and Direct3D 12 on hardware.
 E8's first half is Patterns' Round 106 (up to `d376118`, on `main` as `2ad3084`, run 366 green). A finished set of titles becomes one folder: the pictures, a contact sheet
 drawn from the package's own files, a read-me, the live title and a list of every file with its hash. It has its name only once every byte was read back, and a release is
 never replaced: a change is the next one. `verify` names the file that differs. An approval is a file of its own, tied to the SHA-256 of the list's own bytes and given by a
@@ -175,8 +179,8 @@ package, in STATE and on the phone page. Another Patterns can take a package's t
 and 33, 67 or 134 megapixels of pictures by the machine's memory. The first run on Windows found that no export at all could be made there; that is mended, and the call that
 did it is banned by the build. OGraf, out and in, is put off: there is no system to play it on (the owner, 2026-12-24). Not run: a package made beside a running show, and a
 stick on a second machine (Patterns' `docs/QUALIFICATION.md` section 34).
-Being built: in Patterns, a title that knows its release and another release put in its place (Round 107, E15's Patterns half). In PlayMap: E12's stills and E15's intake of a package. The designs themselves (that check, E15's packages, E10, E12) were said yes to on
-2026-12-25 (`owner-answers.md`). E12's stills are drawn by PlayMap itself, not by Blender. OGraf waits for a system to play it on.
+Being built: in Patterns, a title that knows its release and another release put in its place (Round 107, E15's Patterns half). In PlayMap: E15's intake of a package, and the first part of E10 (one output written to a file). The designs themselves (that check, E15's packages, E10, E12) were said yes to on
+2026-12-25 (`owner-answers.md`). OGraf waits for a system to play it on.
 
 ### E0. Branches onto `main`
 Merge, never rebase or squash: other papers cite these commits. Per repository: merge, the tree's whole validate, push, CI green.
@@ -276,8 +280,8 @@ projector and camera poses in Blender, keep the truth beside the pictures and ou
 cannot be solved: a confident wrong answer fails. Rendered fixtures are committed small or generated, never fetched by a test.
 
 ### E12. Stage stills
-Front, oblique and audience views of an E9 stage rendered by an installed Blender as a separate process. Offline only, never on a
-machine carrying a show. Bundling Blender would bring its GPL terms, so it is not bundled.
+**Done** (see "Landed" above): front, side and audience views of an E9 stage, drawn by PlayMap itself and never while armed. The first design used an installed Blender as a
+separate process; it was not needed.
 
 ### E13. Every name draws, or the desk says so
 **A fault on the air today** (Annex C): with the built-in font, a name in Arabic, Hebrew, Hindi or Chinese draws as empty boxes, and the renderer has no
