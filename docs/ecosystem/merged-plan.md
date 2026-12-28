@@ -118,7 +118,7 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 
 **Landed (to 2026-12-28):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
 each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103), `08e75b3` (Round 104) and `6a59cbd` (Round 105), and PlayMap
-`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings) and `d2700ee4` (a steady timing test). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
+`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test) and `5c50774c` (PANIC ahead of a slow line). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
 green there (run 16) and the lane green at the siblings' heads the same day (heads run 2, started by hand). E13 is Patterns' Round 103, its
@@ -160,9 +160,11 @@ they are known by is a piece of the template. No real `.mvr` with a video screen
 The survey import's timing test (PlayMap up to `6e8ba7b1`, on `main` as `d2700ee4`, run 540 green) tells a stop of the whole process to collect memory from a held
 lane; the limits are as they were. Those stops were 0.2 s on a quiet machine and up to 0.7 s on a loaded one for a 2-million-triangle survey, in a test host and not in
 the engine: to be measured in the engine with outputs drawing before anything is changed.
-Being built: E8's first half (Patterns' Round 106: built, attacked twice, thirty-three findings mended, the newest mends being read again). In PlayMap: PANIC ahead of a slow line, on one
-plain rule that errs to dark (the owner's yes to all its files, 2026-12-27; one fault of LED fixtures under a freeze being mended), and the moved-camera check in every
-scan. The designs themselves (that check, E15's packages, E10, E12) were said yes to on
+PANIC (PlayMap up to `f79db8b6`, on `main` as `5c50774c`, run 542 green) no longer waits behind a line that takes long: the outputs and the LED fixtures go dark at once, on
+one plain rule that errs to dark. PANIC CLEAR behind a slow line still waits for it, and an output that is sent on as another picture is late in two narrow cases
+(PlayMap's `docs/WIRE.md`). No real projector or LED wall has been driven with it.
+Being built: E8's first half (Patterns' Round 106: built, attacked three times, its findings mended; the first run on Windows found that no export could be made there, and
+that is mended and being run again). In PlayMap: the moved-camera check in every scan, E12's stills and E15's intake of a package. The designs themselves (that check, E15's packages, E10, E12) were said yes to on
 2026-12-25 (`owner-answers.md`). E12's stills are drawn by PlayMap itself, not by Blender. OGraf waits for a system to play it on.
 
 ### E0. Branches onto `main`
