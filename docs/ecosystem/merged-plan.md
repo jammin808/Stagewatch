@@ -118,7 +118,7 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 
 **Landed (to 2026-12-28):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
 each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103), `08e75b3` (Round 104), `6a59cbd` (Round 105) and `2ad3084` (Round 106, E8's first half), and PlayMap
-`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test) and `5c50774c` (PANIC ahead of a slow line). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
+`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test), `5c50774c` (PANIC ahead of a slow line) and `44436961` (a scan's moved-camera check). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
 green there (run 16) and the lane green at the siblings' heads the same day (heads run 2, started by hand). E13 is Patterns' Round 103, its
@@ -163,6 +163,10 @@ the engine: to be measured in the engine with outputs drawing before anything is
 PANIC (PlayMap up to `f79db8b6`, on `main` as `5c50774c`, run 542 green) no longer waits behind a line that takes long: the outputs and the LED fixtures go dark at once, on
 one plain rule that errs to dark. PANIC CLEAR behind a slow line still waits for it, and an output that is sent on as another picture is late in two narrow cases
 (PlayMap's `docs/WIRE.md`). No real projector or LED wall has been driven with it.
+The moved-camera check (PlayMap up to `bb868997`, run 543 green; on `main` as `44436961`, run 544) is in every scan: one whose camera or projector moved while it ran ends
+marked doubtful, and one that cannot tell says "not checked" and why. The projectors that wait go black during a scan. Tried on simulated pictures only; its limits are in
+PlayMap's `docs/ROADMAP.md`. Run 544's Windows job failed once, on a test of one node hearing another's health that the check does not touch, and was green when run again:
+the cause is being looked for. The three tests of the phone's camera page in a real browser are skipped online, where no browser is installed; they were run by hand on `bb868997` and pass.
 E8's first half is Patterns' Round 106 (up to `d376118`, on `main` as `2ad3084`, run 366 green). A finished set of titles becomes one folder: the pictures, a contact sheet
 drawn from the package's own files, a read-me, the live title and a list of every file with its hash. It has its name only once every byte was read back, and a release is
 never replaced: a change is the next one. `verify` names the file that differs. An approval is a file of its own, tied to the SHA-256 of the list's own bytes and given by a
@@ -171,7 +175,7 @@ package, in STATE and on the phone page. Another Patterns can take a package's t
 and 33, 67 or 134 megapixels of pictures by the machine's memory. The first run on Windows found that no export at all could be made there; that is mended, and the call that
 did it is banned by the build. OGraf, out and in, is put off: there is no system to play it on (the owner, 2026-12-24). Not run: a package made beside a running show, and a
 stick on a second machine (Patterns' `docs/QUALIFICATION.md` section 34).
-Being built: in Patterns, a title that knows its release and another release put in its place (Round 107, E15's Patterns half). In PlayMap: the moved-camera check in every scan, E12's stills and E15's intake of a package. The designs themselves (that check, E15's packages, E10, E12) were said yes to on
+Being built: in Patterns, a title that knows its release and another release put in its place (Round 107, E15's Patterns half). In PlayMap: E12's stills and E15's intake of a package. The designs themselves (that check, E15's packages, E10, E12) were said yes to on
 2026-12-25 (`owner-answers.md`). E12's stills are drawn by PlayMap itself, not by Blender. OGraf waits for a system to play it on.
 
 ### E0. Branches onto `main`
