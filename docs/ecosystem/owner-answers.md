@@ -376,6 +376,10 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
 - On the moved-camera check and the survey import's timing test (2026-12-27): asked whether `CuedCapture.cs` and `OpsRenderScanTests.cs` (the check) and
   `LaneProbe.cs` and PlayMap's `docs/round2/CARRYOVER.md` (the timing test) may be included, the check pushed to PlayMap's working branch once it passes review
   and the timing test too, and both merged onto `main` when the online checks are green: "Include all four files".
+- On PlayMap's pictures of the stage, with four samples shown (2026-12-28): asked whether `ContextFitTests.cs` (its count of commands, which the package work
+  raises again) and the stage's light in `ShaderLibrary.cs` and `stage.hlsl` (a second light and clear edges, with a floor, the truss in the frame and the test
+  card's shape in files already approved; MAP's view as it is) may be changed, the pictures pushed to PlayMap's working branch once they pass review and merged
+  onto `main` when the online checks are green: "Include all three files".
 
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
