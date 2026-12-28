@@ -373,6 +373,9 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   `FramePasses.cs`, `Contracts.cs`, `SendStage.cs`, `PackedSend.cs`, `LedPass.cs`, `RenderHost.cs`, `RenderHost.Show.cs`; its status files:
   `EngineCore.Modules.cs`, `EngineCore.ShowMode.cs`, `ShowStrip.cs`; and `docs/wire/show.md`, with their tests and samples), the whole pushed to PlayMap's
   working branch once it passes review, and merged onto `main` when the online checks are green: "Include drawing files".
+- On the moved-camera check and the survey import's timing test (2026-12-27): asked whether `CuedCapture.cs` and `OpsRenderScanTests.cs` (the check) and
+  `LaneProbe.cs` and PlayMap's `docs/round2/CARRYOVER.md` (the timing test) may be included, the check pushed to PlayMap's working branch once it passes review
+  and the timing test too, and both merged onto `main` when the online checks are green: "Include all four files".
 
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
