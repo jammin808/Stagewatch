@@ -117,7 +117,7 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 | E18 | PlayMap, then Patterns | Output timing by hand: a picture delay per output, set by eye against a moving pattern | nothing to build; two real displays to prove | S |
 
 **Landed (to 2026-12-28):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
-each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103), `08e75b3` (Round 104), `6a59cbd` (Round 105) and `2ad3084` (Round 106, E8's first half), and PlayMap
+each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103), `08e75b3` (Round 104), `6a59cbd` (Round 105), `2ad3084` (Round 106, E8's first half) and `426cc4a` (Round 107, E15's Patterns half), and PlayMap
 `7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test), `5c50774c` (PANIC ahead of a slow line), `44436961` (a scan's moved-camera check) and `eef6710e` (E12, pictures of the stage). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
@@ -179,7 +179,10 @@ package, in STATE and on the phone page. Another Patterns can take a package's t
 and 33, 67 or 134 megapixels of pictures by the machine's memory. The first run on Windows found that no export at all could be made there; that is mended, and the call that
 did it is banned by the build. OGraf, out and in, is put off: there is no system to play it on (the owner, 2026-12-24). Not run: a package made beside a running show, and a
 stick on a second machine (Patterns' `docs/QUALIFICATION.md` section 34).
-Being built: in Patterns, a title that knows its release and another release put in its place (Round 107, E15's Patterns half). In PlayMap: E15's intake of a package, and the first part of E10 (one output written to a file). The designs themselves (that check, E15's packages, E10, E12) were said yes to on
+E15's Patterns half is Round 107 (up to `4ce006d`, run 367 green; on `main` as `426cc4a`, run 368 green). A title taken in from a package knows its release, and at the
+desk another release of it can be put in its place. Not walked on the show laptop.
+Being built: in Patterns, Round 108: a title taken off while a clip plays stays off, a title does not keep the last person's photograph, and the swap from Companion and the
+wire (all three asked for by the owner on 2026-12-28). In PlayMap: E15's intake of a package, and the first part of E10 (one output written to a file). The designs themselves (that check, E15's packages, E10, E12) were said yes to on
 2026-12-25 (`owner-answers.md`). OGraf waits for a system to play it on.
 
 ### E0. Branches onto `main`

@@ -380,6 +380,12 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   raises again) and the stage's light in `ShaderLibrary.cs` and `stage.hlsl` (a second light and clear edges, with a floor, the truss in the frame and the test
   card's shape in files already approved; MAP's view as it is) may be changed, the pictures pushed to PlayMap's working branch once they pass review and merged
   onto `main` when the online checks are green: "Include all three files".
+- On taking packages in (2026-12-28): asked whether to push PlayMap's package intake, with five test files beyond its list (`ContextFitTests.cs`,
+  `NodeMenuTests.cs`, `LockGuardTests.cs`, `ProjectDiffTests.cs`, `ShowPolicyTests.cs`), and Patterns' Round 107, with `SandboxService.cs`, `SettingsStore.cs` and the
+  raised limit in `ArchitectureFenceTests.cs`, and to merge each onto its `main` once its online checks are green: "Push both pieces", and yes to the five test files by name.
+- On three faults Round 107 left open (2026-12-28): "These need fixing": a title taken off while a clip plays comes back when the clip ends, a title keeps the last
+  person's photograph when the next has none, and the swap cannot be done from Companion or the remote control commands. In the same message, on PlayMap's page tests that
+  were skipped online: "Fix the browser issue. (Maybe use Playwright?)".
 
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
