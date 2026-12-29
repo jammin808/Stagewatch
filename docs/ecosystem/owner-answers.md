@@ -386,6 +386,10 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
 - On three faults Round 107 left open (2026-12-28): "These need fixing": a title taken off while a clip plays comes back when the clip ends, a title keeps the last
   person's photograph when the next has none, and the swap cannot be done from Companion or the remote control commands. In the same message, on PlayMap's page tests that
   were skipped online: "Fix the browser issue. (Maybe use Playwright?)".
+- On two mends of PlayMap (2026-12-28): asked whether to push the fleet mend (`HealthFeeds.cs`, `FleetMonitor.cs`; tests and notes `HealthFeedsTests.cs`, `FleetWait.cs`,
+  `FleetMonitorTests.cs`, `BackupRig.cs`, `BackupRigTests.cs`, `ManualTime.cs`, `FLEET.md`, `CARRYOVER.md`) and, once proven, the mend of PANIC's hold (`EngineCore.Panic.cs`,
+  `AirHoldTests.cs`) to PlayMap's working branch, and to merge each onto `main` once its online checks are green: "Push both fixes".
+- On package intake's one red test online (2026-12-29): "Push the mend once it's proven".
 
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
