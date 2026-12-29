@@ -118,7 +118,7 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 
 **Landed (to 2026-12-29):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
 each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103), `08e75b3` (Round 104), `6a59cbd` (Round 105), `2ad3084` (Round 106, E8's first half), `426cc4a` (Round 107, E15's Patterns half) and `0cd93d1` (Round 108), and PlayMap
-`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test), `5c50774c` (PANIC ahead of a slow line), `44436961` (a scan's moved-camera check), `eef6710e` (E12, pictures of the stage) and `ee8f1d65` (E15, a package taken in). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
+`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test), `5c50774c` (PANIC ahead of a slow line), `44436961` (a scan's moved-camera check), `eef6710e` (E12, pictures of the stage), `ee8f1d65` (E15, a package taken in) and `24d0ee40` (the fleet's watch, a held line, and STATE beside a PANIC). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
 green there (run 16) and the lane green at the siblings' heads the same day (heads run 2, started by hand). E13 is Patterns' Round 103, its
@@ -191,7 +191,11 @@ Patterns' Round 108 (up to `b462098`, run 369 green; on `main` as `0cd93d1`, run
 stays off; whoever has no photograph is shown with the design's own picture; `LT SWAP <title> WITH <release>` from the wire, Companion and the assistant. A show saved by it has a
 new schema, which an older Patterns opens without a word and may save without the design's own picture. Open, both older than the round (Patterns' `docs/OPEN.md`): L210, a person tried in the
 preview in the title that is on the air goes on the air with the next take; L211, a take of a title alone is refused. Not walked on the show laptop.
-Being built: in PlayMap, a watch on another node that goes quiet is dropped and dialled again, a held line's wait counts from when it was heard, and the first part of E10 (one output written to a file). The designs themselves (that check, E15's packages, E10, E12) were said yes to on
+PlayMap's fleet and held-line mends (up to `eb83cf19`, run 550 green; on `main` as `24d0ee40`, run 551 green): a watch on another node that goes quiet is dropped and dialled again; a held
+line's wait counts from when it was heard; STATE asked for as a hold or a panic's device lines change no longer fails (it could cut a browser's screen, or leave a control client without
+updates until it subscribed again; the picture was never touched), and an output whose light is back is no longer said to be held. What run 544's dial hung on, on Windows, is not proved. Open, in
+PlayMap's `docs/round2/CARRYOVER.md`: the same fault in STATE's sACN sources; what any other fault in a STATE write does to a `/ws` screen and a wire client; three lesser ones.
+Being built: in Patterns, Round 109 (L210 and L211: a title on the air keeps its words until it is taken or taken off, and a title alone can be taken); in PlayMap, those six faults of STATE, and the first part of E10 (one output written to a file). The designs themselves (that check, E15's packages, E10, E12) were said yes to on
 2026-12-25 (`owner-answers.md`). OGraf waits for a system to play it on.
 
 ### E0. Branches onto `main`
