@@ -390,6 +390,10 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   `FleetMonitorTests.cs`, `BackupRig.cs`, `BackupRigTests.cs`, `ManualTime.cs`, `FLEET.md`, `CARRYOVER.md`) and, once proven, the mend of PANIC's hold (`EngineCore.Panic.cs`,
   `AirHoldTests.cs`) to PlayMap's working branch, and to merge each onto `main` once its online checks are green: "Push both fixes".
 - On package intake's one red test online (2026-12-29): "Push the mend once it's proven".
+- On two older title faults in Patterns and six status faults in PlayMap (2026-12-29): asked whether to mend a name tried in the preview reaching the air with the next TAKE, CUT
+  or closing of EDIT SAFE, and TAKE and CUT refusing a title alone (`SandboxService.cs`, possibly `ShowActions.Switcher.cs`), and STATE's six (`SacnInput.cs`, `ControlService.cs`,
+  `ArtNetInput.cs`, `WebSocketSession.cs`, `WireSession.cs`, `LineSessions.cs`, `EngineCore.Timecode.cs`, `MediaBackend.cs`), with tests and documents, each pushed to its app's working
+  branch once reviewed and merged onto `main` when its online checks pass: "Yes please".
 
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
