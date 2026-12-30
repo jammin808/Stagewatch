@@ -394,6 +394,10 @@ Every owner question in master-plan.md is answered with the plan's RECOMMENDED a
   or closing of EDIT SAFE, and TAKE and CUT refusing a title alone (`SandboxService.cs`, possibly `ShowActions.Switcher.cs`), and STATE's six (`SacnInput.cs`, `ControlService.cs`,
   `ArtNetInput.cs`, `WebSocketSession.cs`, `WireSession.cs`, `LineSessions.cs`, `EngineCore.Timecode.cs`, `MediaBackend.cs`), with tests and documents, each pushed to its app's working
   branch once reviewed and merged onto `main` when its online checks pass: "Yes please".
+- On pictures shown straight on an output of PlayMap that hold the first one (2026-12-29): asked whether to mend it in `GlDevice.cs` and `RenderHost.cs`, push it to PlayMap's working
+  branch once reviewed, and merge it onto `main` when its online checks pass: "Yes, fix the frozen picture".
+- On PlayMap's online checks (2026-12-29): asked whether to run the engine's tests on a second Windows machine (`build.yml`, `tools/ci-tests.ps1` and the line of PlayMap's `CLAUDE.md` that
+  counts the online jobs), push it to PlayMap's working branch, and merge it onto `main` when its online checks pass: "Continue with your recommendations".
 
 # Commit identity (all repos, from 2026-10-25)
 The committer is always the session's configured committer identity (each repo's git config says so; never override it with -c user.name/
