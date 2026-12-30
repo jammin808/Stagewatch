@@ -118,7 +118,7 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 
 **Landed (to 2026-12-30):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
 each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103), `08e75b3` (Round 104), `6a59cbd` (Round 105), `2ad3084` (Round 106, E8's first half), `426cc4a` (Round 107, E15's Patterns half), `0cd93d1` (Round 108) and `f43f385` (Round 109), and PlayMap
-`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test), `5c50774c` (PANIC ahead of a slow line), `44436961` (a scan's moved-camera check), `eef6710e` (E12, pictures of the stage), `ee8f1d65` (E15, a package taken in), `24d0ee40` (the fleet's watch, a held line, and STATE beside a PANIC) `0860086b` (E10's first part, one output as a file), `df160c24` (the mend of its tests' leftovers), `90e73c4f` (the engine's tests on a Windows runner of their own) and `6aef0732` (a picture that held its first one). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
+`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test), `5c50774c` (PANIC ahead of a slow line), `44436961` (a scan's moved-camera check), `eef6710e` (E12, pictures of the stage), `ee8f1d65` (E15, a package taken in), `24d0ee40` (the fleet's watch, a held line, and STATE beside a PANIC) `0860086b` (E10's first part, one output as a file), `df160c24` (the mend of its tests' leftovers), `90e73c4f` (the engine's tests on a Windows runner of their own), `6aef0732` (a picture that held its first one) and `450bcde9` (faults behind STATE). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
 green there (run 16) and the lane green at the siblings' heads the same day (heads run 2, started by hand). E13 is Patterns' Round 103, its
@@ -197,8 +197,8 @@ message. Open (Patterns' `docs/OPEN.md`, L216 to L222), two of them the owner's 
 closing EDIT SAFE puts a design changed or deleted on the page on the screens, words kept (L219). Not walked on the show laptop.
 PlayMap's fleet and held-line mends (up to `eb83cf19`, run 550 green; on `main` as `24d0ee40`, run 551 green): a watch on another node that goes quiet is dropped and dialled again; a held
 line's wait counts from when it was heard; STATE asked for as a hold or a panic's device lines change no longer fails (it could cut a browser's screen, or leave a control client without
-updates until it subscribed again; the picture was never touched), and an output whose light is back is no longer said to be held. What run 544's dial hung on, on Windows, is not proved. Open, in
-PlayMap's `docs/round2/CARRYOVER.md`: the same fault in STATE's sACN sources; what any other fault in a STATE write does to a `/ws` screen and a wire client; three lesser ones.
+updates until it subscribed again; the picture was never touched), and an output whose light is back is no longer said to be held. What run 544's dial hung on, on Windows, is not proved.
+The six faults of STATE that left open are mended too (up to `342a37d3`, run 563 green; on `main` as `450bcde9`, run 564 green): see below.
 PlayMap's E10, first part (up to `c06f0962`, run 554 green; on `main` as `0860086b`): `EXPORT OUTPUT` writes one output, as it is sent, to a video file by a worker process of its
 own; `EXPORT CHECK` says first what will be left out, `EXPORT JOBS` and `EXPORT CANCEL` are the queue, and on the desk it is *Export to a file…*. PlayMap's `docs/EXPORT.md` says what is in a file and
 what is not. The frames were compared with the air's byte for byte before compression, on one show and in OpenGL 3.30 only. Limits: silent files, in HAP Q only, which Windows' own player does not play;
@@ -211,7 +211,13 @@ An image sequence, a GIF, an APNG or an FFV1 clip shown straight on an output no
 the next picture was written over another in the card's memory, most often a mask, once a mask landed on that output, or from the start where two outputs of the same file had a mask
 each. Not tried on a real graphics card. Open, in PlayMap's `docs/ROADMAP.md`: an APNG shown from the library, and not from a playlist, stands at its first picture (`EngineSources.cs`); nothing reads the
 errors a graphics card reports.
-Being built: in PlayMap, those six faults of STATE; then E10's second part (AV1 and sound, the whole show at once, the stale mark, the sheet). The designs themselves (that check, E15's packages, E10, E12) were said yes to on
+PlayMap's six faults of STATE (`450bcde9`): sACN and Art-Net sources are read whole while consoles come and go, and a console that leaves is gone from STATE though the others on its universe are silent;
+a STATE, a context or a project that faults as it is written loses itself alone, cuts no browser's screen and no control client, and is tried again every second; each line of the wire is answered once;
+STATE says of a playlist on timecode only what the engine has published; the media sweep takes its index in one step. With nothing at fault, control clients get the messages they got, in the order they got them;
+a console that leaves is one message more, which is the mend. Open, in PlayMap's `docs/round2/CARRYOVER.md`: `/api/state` and `/api/context` answer 500 to a fault, that request alone (`HttpHost.cs`,
+`CommandRunner.cs`); a line that faults writes a log row with its stack each time (`CommandRunner.cs`); under load, a client that subscribes twice to one thing can hear an older STATE after a newer one, until the next
+(`LineWriter.cs`); no limit on the sACN sources held for a universe.
+Being built: in PlayMap, E10's second part (AV1 and sound, the whole show at once, the stale mark, the sheet). The designs themselves (that check, E15's packages, E10, E12) were said yes to on
 2026-12-25 (`owner-answers.md`). OGraf waits for a system to play it on.
 
 ### E0. Branches onto `main`
