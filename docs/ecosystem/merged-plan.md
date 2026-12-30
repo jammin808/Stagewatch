@@ -116,9 +116,9 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 | E17 | Patterns, then PlayMap | IMAG: a camera to the room's screen, measured and then shortened | a capture card and a camera (O7) | S to measure |
 | E18 | PlayMap, then Patterns | Output timing by hand: a picture delay per output, set by eye against a moving pattern | nothing to build; two real displays to prove | S |
 
-**Landed (to 2026-12-29):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
-each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103), `08e75b3` (Round 104), `6a59cbd` (Round 105), `2ad3084` (Round 106, E8's first half), `426cc4a` (Round 107, E15's Patterns half) and `0cd93d1` (Round 108), and PlayMap
-`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test), `5c50774c` (PANIC ahead of a slow line), `44436961` (a scan's moved-camera check), `eef6710e` (E12, pictures of the stage), `ee8f1d65` (E15, a package taken in), `24d0ee40` (the fleet's watch, a held line, and STATE beside a PANIC) `0860086b` (E10's first part, one output as a file) and `df160c24` (the mend of its tests' leftovers). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
+**Landed (to 2026-12-30):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
+each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103), `08e75b3` (Round 104), `6a59cbd` (Round 105), `2ad3084` (Round 106, E8's first half), `426cc4a` (Round 107, E15's Patterns half), `0cd93d1` (Round 108) and `f43f385` (Round 109), and PlayMap
+`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test), `5c50774c` (PANIC ahead of a slow line), `44436961` (a scan's moved-camera check), `eef6710e` (E12, pictures of the stage), `ee8f1d65` (E15, a package taken in), `24d0ee40` (the fleet's watch, a held line, and STATE beside a PANIC) `0860086b` (E10's first part, one output as a file), `df160c24` (the mend of its tests' leftovers) and `90e73c4f` (the engine's tests on a Windows runner of their own). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
 green there (run 16) and the lane green at the siblings' heads the same day (heads run 2, started by hand). E13 is Patterns' Round 103, its
@@ -189,8 +189,12 @@ after a restart; `MEDIA OPTIMISE` on a second machine does not find a package's 
 run in a real browser online on Linux; the Windows job, and two long phone scans everywhere online, still leave them out.
 Patterns' Round 108 (up to `b462098`, run 369 green; on `main` as `0cd93d1`, run 370 green), three faults the owner asked for on 2026-12-28: a title taken off while a clip plays
 stays off; whoever has no photograph is shown with the design's own picture; `LT SWAP <title> WITH <release>` from the wire, Companion and the assistant. A show saved by it has a
-new schema, which an older Patterns opens without a word and may save without the design's own picture. Open, both older than the round (Patterns' `docs/OPEN.md`): L210, a person tried in the
-preview in the title that is on the air goes on the air with the next take; L211, a take of a title alone is refused. Not walked on the show laptop.
+new schema, which an older Patterns opens without a word and may save without the design's own picture. The two older faults it left open (L210,
+L211) are Round 109's. Not walked on the show laptop.
+Patterns' Round 109 (up to `b6b04c4`, run 371 green; on `main` as `f43f385`, run 372 green), which the owner said yes to on 2026-12-29: a title on the air keeps its words
+and its photograph until it is taken or taken off, whatever is typed or tried in the preview; a preview whose title alone differs can be taken; and a TAKE no longer wipes the speaker
+message. Open (Patterns' `docs/OPEN.md`, L216 to L222), two of them the owner's to choose: a look or a cue that names a title brings the words the page has at that moment (L216), and
+closing EDIT SAFE puts a design changed or deleted on the page on the screens, words kept (L219). Not walked on the show laptop.
 PlayMap's fleet and held-line mends (up to `eb83cf19`, run 550 green; on `main` as `24d0ee40`, run 551 green): a watch on another node that goes quiet is dropped and dialled again; a held
 line's wait counts from when it was heard; STATE asked for as a hold or a panic's device lines change no longer fails (it could cut a browser's screen, or leave a control client without
 updates until it subscribed again; the picture was never touched), and an output whose light is back is no longer said to be held. What run 544's dial hung on, on Windows, is not proved. Open, in
@@ -200,9 +204,10 @@ own; `EXPORT CHECK` says first what will be left out, `EXPORT JOBS` and `EXPORT 
 what is not. The frames were compared with the air's byte for byte before compression, on one show and in OpenGL 3.30 only. Limits: silent files, in HAP Q only, which Windows' own player does not play;
 no colour tags; the queue is forgotten at a restart; an export can run up to a second more after arming. Not tried: a real graphics card, beside a running show, a real player.
 `main`'s run 555 stopped on Windows with no test failed: the engine's suite ran past its 30 minutes, held back in part by services its new tests left running. They let go of them now (`9d3cdbf6`,
-run 556 green; on `main` as `df160c24`, run 557 green, the suite in 27 min 47 s of its 30: too near); a second Windows runner for that suite, with
-60 minutes, is on the working branch.
-Being built: in Patterns, Round 109 (L210 and L211: a title on the air keeps its words until it is taken or taken off, and a title alone can be taken); in PlayMap, those six faults of STATE, and a picture shown straight on an output that holds the first one; then E10's second part (AV1 and sound, the whole show at once, the stale mark, the sheet). The designs themselves (that check, E15's packages, E10, E12) were said yes to on
+run 556 green; on `main` as `df160c24`, run 557 green, the suite in 27 min 47 s of its 30: too near). That suite has a second Windows
+runner of its own now, with 60 minutes (up to `aeda513e`, run 559 green; on `main` as `90e73c4f`, run 560 green): the same tests, and a run of the online checks takes about
+half an hour where it took 55 minutes.
+Being built: in PlayMap, those six faults of STATE, and a picture shown straight on an output that holds the first one; then E10's second part (AV1 and sound, the whole show at once, the stale mark, the sheet). The designs themselves (that check, E15's packages, E10, E12) were said yes to on
 2026-12-25 (`owner-answers.md`). OGraf waits for a system to play it on.
 
 ### E0. Branches onto `main`
