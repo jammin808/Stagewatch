@@ -118,7 +118,7 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 
 **Landed (to 2026-12-30):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
 each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103), `08e75b3` (Round 104), `6a59cbd` (Round 105), `2ad3084` (Round 106, E8's first half), `426cc4a` (Round 107, E15's Patterns half), `0cd93d1` (Round 108) and `f43f385` (Round 109), and PlayMap
-`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test), `5c50774c` (PANIC ahead of a slow line), `44436961` (a scan's moved-camera check), `eef6710e` (E12, pictures of the stage), `ee8f1d65` (E15, a package taken in), `24d0ee40` (the fleet's watch, a held line, and STATE beside a PANIC) `0860086b` (E10's first part, one output as a file), `df160c24` (the mend of its tests' leftovers) and `90e73c4f` (the engine's tests on a Windows runner of their own). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
+`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test), `5c50774c` (PANIC ahead of a slow line), `44436961` (a scan's moved-camera check), `eef6710e` (E12, pictures of the stage), `ee8f1d65` (E15, a package taken in), `24d0ee40` (the fleet's watch, a held line, and STATE beside a PANIC) `0860086b` (E10's first part, one output as a file), `df160c24` (the mend of its tests' leftovers), `90e73c4f` (the engine's tests on a Windows runner of their own) and `6aef0732` (a picture that held its first one). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
 green there (run 16) and the lane green at the siblings' heads the same day (heads run 2, started by hand). E13 is Patterns' Round 103, its
@@ -207,7 +207,11 @@ no colour tags; the queue is forgotten at a restart; an export can run up to a s
 run 556 green; on `main` as `df160c24`, run 557 green, the suite in 27 min 47 s of its 30: too near). That suite has a second Windows
 runner of its own now, with 60 minutes (up to `aeda513e`, run 559 green; on `main` as `90e73c4f`, run 560 green): the same tests, and a run of the online checks takes about
 half an hour where it took 55 minutes.
-Being built: in PlayMap, those six faults of STATE, and a picture shown straight on an output that holds the first one; then E10's second part (AV1 and sound, the whole show at once, the stale mark, the sheet). The designs themselves (that check, E15's packages, E10, E12) were said yes to on
+An image sequence, a GIF, an APNG or an FFV1 clip shown straight on an output no longer holds an old picture (up to `3bf8e747`, run 561 green; on `main` as `6aef0732`, run 562 green):
+the next picture was written over another in the card's memory, most often a mask, once a mask landed on that output, or from the start where two outputs of the same file had a mask
+each. Not tried on a real graphics card. Open, in PlayMap's `docs/ROADMAP.md`: an APNG shown from the library, and not from a playlist, stands at its first picture (`EngineSources.cs`); nothing reads the
+errors a graphics card reports.
+Being built: in PlayMap, those six faults of STATE; then E10's second part (AV1 and sound, the whole show at once, the stale mark, the sheet). The designs themselves (that check, E15's packages, E10, E12) were said yes to on
 2026-12-25 (`owner-answers.md`). OGraf waits for a system to play it on.
 
 ### E0. Branches onto `main`
