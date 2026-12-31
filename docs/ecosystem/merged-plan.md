@@ -118,7 +118,7 @@ Order: E0 to E3 and E13 first (they protect the show or everything after them), 
 
 **Landed (to 2026-12-30):** E0: `main` holds each branch: PlayMap `ed891283`, Stagewatch `7d861c9`, Patterns `b9e4a6d` (Round 102 in it),
 each with its CI green; since then Stagewatch `42e0686` (E5.1 to E5.4), Patterns `3821d9b` (Round 103), `08e75b3` (Round 104), `6a59cbd` (Round 105), `2ad3084` (Round 106, E8's first half), `426cc4a` (Round 107, E15's Patterns half), `0cd93d1` (Round 108) and `f43f385` (Round 109), and PlayMap
-`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test), `5c50774c` (PANIC ahead of a slow line), `44436961` (a scan's moved-camera check), `eef6710e` (E12, pictures of the stage), `ee8f1d65` (E15, a package taken in), `24d0ee40` (the fleet's watch, a held line, and STATE beside a PANIC) `0860086b` (E10's first part, one output as a file), `df160c24` (the mend of its tests' leftovers), `90e73c4f` (the engine's tests on a Windows runner of their own), `6aef0732` (a picture that held its first one) and `450bcde9` (faults behind STATE). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
+`7dd2a053` (E6), `0b6ff033` (E4), `f1c48240` (E15's first part), `60cdf66a` (E9's import mend), `24349656` (the faults of PlayMap as it was), `674b8dce` (a running list), `603ed207` (E11), `dc6c73be` (E9's stage drawings), `d2700ee4` (a steady timing test), `5c50774c` (PANIC ahead of a slow line), `44436961` (a scan's moved-camera check), `eef6710e` (E12, pictures of the stage), `ee8f1d65` (E15, a package taken in), `24d0ee40` (the fleet's watch, a held line, and STATE beside a PANIC) `0860086b` (E10's first part, one output as a file), `df160c24` (the mend of its tests' leftovers), `90e73c4f` (the engine's tests on a Windows runner of their own), `6aef0732` (a picture that held its first one), `450bcde9` (faults behind STATE) and `6648272e` (E10's second part, the backup show). E1 (PlayMap `67a07d01`), E2 (`125b30bd`), E3 (`16aca4a1`), each with its CI green; E3's dispatch is run 511 (Annex B). E5.1 to E5.3 (Stagewatch `a8751b4`, `4eade38`,
 `fd75ebc`): the relay, row S4.9 and row S2.1e, green in CI. E5.4 (`git log --grep E5.4`): the owner said yes
 on 2026-12-24, and the lane runs AGMessage 0.5.1 with a node key of its own, row S2.2 added; on `main` as Stagewatch `42e0686`, its CI
 green there (run 16) and the lane green at the siblings' heads the same day (heads run 2, started by hand). E13 is Patterns' Round 103, its
@@ -201,7 +201,7 @@ updates until it subscribed again; the picture was never touched), and an output
 The six faults of STATE that left open are mended too (up to `342a37d3`, run 563 green; on `main` as `450bcde9`, run 564 green): see below.
 PlayMap's E10, first part (up to `c06f0962`, run 554 green; on `main` as `0860086b`): `EXPORT OUTPUT` writes one output, as it is sent, to a video file by a worker process of its
 own; `EXPORT CHECK` says first what will be left out, `EXPORT JOBS` and `EXPORT CANCEL` are the queue, and on the desk it is *Export to a file…*. PlayMap's `docs/EXPORT.md` says what is in a file and
-what is not. The frames were compared with the air's byte for byte before compression, on one show and in OpenGL 3.30 only. Limits: silent files, in HAP Q only, which Windows' own player does not play;
+what is not. The frames were compared with the air's byte for byte before compression, on one show and in OpenGL 3.30 only. Limits then: silent files, in HAP Q only, which Windows' own player does not play;
 no colour tags; the queue is forgotten at a restart; an export can run up to a second more after arming. Not tried: a real graphics card, beside a running show, a real player.
 `main`'s run 555 stopped on Windows with no test failed: the engine's suite ran past its 30 minutes, held back in part by services its new tests left running. They let go of them now (`9d3cdbf6`,
 run 556 green; on `main` as `df160c24`, run 557 green, the suite in 27 min 47 s of its 30: too near). That suite has a second Windows
@@ -217,7 +217,12 @@ STATE says of a playlist on timecode only what the engine has published; the med
 a console that leaves is one message more, which is the mend. Open, in PlayMap's `docs/round2/CARRYOVER.md`: `/api/state` and `/api/context` answer 500 to a fault, that request alone (`HttpHost.cs`,
 `CommandRunner.cs`); a line that faults writes a log row with its stack each time (`CommandRunner.cs`); under load, a client that subscribes twice to one thing can hear an older STATE after a newer one, until the next
 (`LineWriter.cs`); no limit on the sACN sources held for a universe.
-Being built: in PlayMap, E10's second part (AV1 and sound, the whole show at once, the stale mark, the sheet). The designs themselves (that check, E15's packages, E10, E12) were said yes to on
+PlayMap's E10, second part (up to `2f7565d1`, run 565 green; on `main` as `6648272e`, run 566 green): `EXPORT SHOW` makes a whole playlist's files, one for each cue on each output, with a sheet a
+person follows by hand in Patterns or VLC; a file is HAP Q or AV1 and has the run's sound; `set.json` keeps what the set was made from, and preflight says when the show has changed since. Limits: live
+cameras, the show's fades between cues and PlayMap's master volume are in no file, and the players do not start together. Not tried: a file in Patterns, in VLC or on Windows, a full-length show, the speed on
+a real graphics card, the switch in a room. PlayMap's `docs/EXPORT.md` says the rest.
+Being built: in PlayMap, three older faults of its sound: a clip that fades in plays at the level of the one going out, a clip from a delivery package can be silent, and sound that starts after its
+picture or has a hole plays early, in the room and in an exported file. The designs themselves (that check, E15's packages, E10, E12) were said yes to on
 2026-12-25 (`owner-answers.md`). OGraf waits for a system to play it on.
 
 ### E0. Branches onto `main`
