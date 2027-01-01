@@ -221,7 +221,7 @@ PlayMap's E10, second part (up to `2f7565d1`, run 565 green; on `main` as `66482
 person follows by hand in Patterns or VLC; a file is HAP Q or AV1 and has the run's sound; `set.json` keeps what the set was made from, and preflight says when the show has changed since. Limits: live
 cameras, the show's fades between cues and PlayMap's master volume are in no file, and the players do not start together. Not tried: a file in Patterns, in VLC or on Windows, a full-length show, the speed on
 a real graphics card, the switch in a room. PlayMap's `docs/EXPORT.md` says the rest.
-Three older faults of PlayMap's sound (up to `b7b968c9`, run 568 green; on `main` as `b24803f9`, its run 569 not yet read): a clip that fades in plays at its own level, a clip from a delivery package is heard,
+Three older faults of PlayMap's sound (up to `b7b968c9`, run 568 green; on `main` as `b24803f9`, run 569 green): a clip that fades in plays at its own level, a clip from a delivery package is heard,
 and sound that starts after its picture or has a hole in it is heard where it belongs, in the room and in an exported file; a file whose sound cannot be read to its end says so. What unusual files
 still miss is in PlayMap's `docs/ROADMAP.md`, and so is this: a share that stops answering as its clip plays can hold every other line, GO among them, until Windows gives up on it. With
 them, LED output is said off from the moment `LED OUTPUT OFF` is asked, not after its black frames have gone; the LEDs were never sent anything wrong. Not tried: a real sound card, a real network
